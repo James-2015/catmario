@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>猫里奥 32关完整版 (1-1 ~ 8-4)</title>
+<title>猫里奥 32关 - 隔离修复2-2/7-2与难度递进</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
 body{margin:0;min-height:100vh;background:#19162b;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Courier New',monospace;color:#fff;overflow-x:hidden}
@@ -13,10 +13,10 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;max-w
 #overlay{position:absolute;inset:0;background:rgba(15,12,28,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:10;text-align:center;padding:20px;overflow-y:auto}
 #overlay.hidden{display:none}
 #overlay h1{margin:0 0 8px;font-size:23px;text-shadow:2px 2px 0 #d946ef}
-#overlay p{margin:4px 0;font-size:13px;color:#cbd5e1;max-width:600px;line-height:1.5}
+#overlay p{margin:4px 0;font-size:13px;color:#cbd5e1;max-width:620px;line-height:1.5}
 .btn{margin-top:12px;padding:10px 24px;font-size:16px;font-family:inherit;font-weight:bold;color:#1e1b2e;background:#fff;border:2px solid #000;border-radius:4px;cursor:pointer;box-shadow:3px 3px 0 #000}
 .btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
-#lvBar{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:10px;max-width:640px}
+#lvBar{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:8px;max-width:680px}
 .lvb{padding:4px 8px;font-family:inherit;font-weight:bold;font-size:11px;background:#a5b4fc;border:2px solid #000;border-radius:4px;cursor:pointer}
 .lvb.night{background:#818cf8;color:#fff}
 .lvb.under{background:#86efac}
@@ -35,13 +35,12 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;max-w
 <div id="hud">
 <span id="hudLevel">1-1</span>
 <span id="hudScore">分数: 0</span>
-<span id="hudLives">生命: 3</span>
+<span id="hudLives">生命: 5</span>
 </div>
 <div id="overlay">
-<h1>🐱 猫里奥 32关完整版</h1>
-<p>WASD/方向键移动，空格/↑跳跃，↓/S进管道。<br>
-1-2等地下关/2-2水下关：站在入口管道上按 <b>↓/S</b> 进入，20000长图在地下；尽头管道再按 <b>↓/S</b> 回地面降旗。<br>
-3-1/6-1 夜间地面；1-3~8-3 树上关（隐藏块当落脚点）；1-4~8-4 岩浆旋转鞭子城堡关。</p>
+<h1>🐱 猫里奥 32关 隔离修复版</h1>
+<p>WASD/方向键移动，空格/↑跳跃，<b>↓/S 进出管道</b>。<br>
+2-2/7-2 已彻底隔离，不会再变成1-1；3-2~8-2 明显更复杂；主角可正常控制。</p>
 <button class="btn" id="startBtn">开始游戏 (1-1)</button>
 <div id="lvBar"></div>
 </div>
@@ -51,1107 +50,1373 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;max-w
 <div class="tg"><div class="tb" data-key="down">▼</div><div class="tb" data-key="jump">▲</div></div>
 </div>
 <script>
-(()=>{
-const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-const W=canvas.width,H=canvas.height,TILE=32,GY=13*TILE,WORLD_W=20000;
-const CP_KEY='catmario_32levels_v20';
-const ALL_NAMES=[];
-for(let w=1;w<=8;w++)for(let s=1;s<=4;s++)ALL_NAMES.push(w+'-'+s);
+(() => {
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const TILE = 32, GY = 13 * TILE, WORLD_W = 20000;
+const CP_KEY = 'catmario_32levels_v36';
+const ALL_NAMES = [];
+for (let w = 1; w <= 8; w++) for (let s = 1; s <= 4; s++) ALL_NAMES.push(w + '-' + s);
 
-const CAT_SPRITE=[
-"....11.....11....","...1221...1221...","...1221...1221...","..1222211122221..",
-".122222222222221.",".122122222221221.",".122122222221221.",".122221222212221.",
-"..1222211212221..","...11122222111...","......111111.....",".....1222221.....",
-"....122222221....","...12222222221...","..1221222221221..","..1221222221221..",
-"...11222222211...","....122222221....","....122221221....","....1221.1221....",
-"....1221.1221....","....1221.1221....","....1221.1221....","....1221.1221....",
-"....1221.1221....","....1221.1221....","....1111.1111...."];
+const CAT_SPRITE = [
+  "....11.....11....","...1221...1221...","...1221...1221...","..1222211122221..",
+  ".122222222222221.",".122122222221221.",".122122222221221.",".122221222212221.",
+  "..1222211212221..","...11122222111...","......111111.....",".....1222221.....",
+  "....122222221....","...12222222221...","..1221222221221..","..1221222221221..",
+  "...11222222211...","....122222221....","....122221221....","....1221.1221....",
+  "....1221.1221....","....1221.1221....","....1221.1221....","....1221.1221....",
+  "....1221.1221....","....1221.1221....","....1111.1111...."
+];
 
-function makeCat(flipX=false,frame=0,angry=false,crown=false){
- const s=1.05,cols=CAT_SPRITE[0].length,rows=CAT_SPRITE.length;
- const off=document.createElement('canvas');off.width=Math.ceil(cols*s);off.height=Math.ceil(rows*s)+10;
- const o=off.getContext('2d');
- for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
-  const ch=CAT_SPRITE[y][x];if(ch==='.')continue;
-  let dx=x,dy=y;
-  if(frame===1&&y>=19)dx+=(x<cols/2?-1:1);
-  if(frame===2&&y>=19)dx+=(x<cols/2?1:-1);
-  const fx=flipX?(cols-1-dx):dx;
-  let col=ch==='1'?'#111':'#fff';
-  if(angry&&ch==='1'&&y>=5&&y<=8&&((x>=4&&x<=6)||(x>=11&&x<=13)))col='#ef4444';
-  o.fillStyle=col;o.fillRect(fx*s,dy*s+10,s,s);
- }
- if(crown){o.fillStyle='#facc15';o.fillRect(6,6,14,7);o.fillStyle='#111';o.fillRect(6,5,3,3);o.fillRect(11,3,4,5);o.fillRect(17,5,3,3);}
- return off;
+function makeCat(flipX=false, frame=0, angry=false, crown=false) {
+  const s = 1.05, cols = CAT_SPRITE[0].length, rows = CAT_SPRITE.length;
+  const off = document.createElement('canvas');
+  off.width = Math.ceil(cols * s);
+  off.height = Math.ceil(rows * s) + 10;
+  const o = off.getContext('2d');
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const ch = CAT_SPRITE[y][x]; if (ch === '.') continue;
+    let dx = x, dy = y;
+    if (frame === 1 && y >= 19) dx += (x < cols / 2 ? -1 : 1);
+    if (frame === 2 && y >= 19) dx += (x < cols / 2 ? 1 : -1);
+    const fx = flipX ? (cols - 1 - dx) : dx;
+    let col = ch === '1' ? '#111' : '#fff';
+    if (angry && ch === '1' && y >= 5 && y <= 8 && ((x >= 4 && x <= 6) || (x >= 11 && x <= 13))) col = '#ef4444';
+    o.fillStyle = col;
+    o.fillRect(fx * s, dy * s + 10, s, s);
+  }
+  if (crown) {
+    o.fillStyle = '#facc15'; o.fillRect(6, 6, 14, 7);
+    o.fillStyle = '#111'; o.fillRect(6, 5, 3, 3); o.fillRect(11, 3, 4, 5); o.fillRect(17, 5, 3, 3);
+  }
+  return off;
 }
-const CAT={idleR:makeCat(false,0),idleL:makeCat(true,0),w1R:makeCat(false,1),w2R:makeCat(false,2),w1L:makeCat(true,1),w2L:makeCat(true,2),angryL:makeCat(true,0,true),angryR:makeCat(false,0,true),crownL:makeCat(true,0,false,true),crownR:makeCat(false,0,false,true)};
 
-const GRAV_UP=0.48,GRAV_DOWN=0.72;
-const MOVE_SPEED=3.6;
-const JUMP_BASE=-8.6,JUMP_HOLD_ADD=-0.30,JUMP_HOLD_MAX=24,MAX_FALL=13.0;
-
-let state={running:false,levelIdx:0,mode:'ground',frame:0,camX:0,score:0,lives:3,msg:'',msgTimer:0,particles:[],lvl:null,xmas:null};
-const player={
- x:20,y:340,w:18,h:26,vx:0,vy:0,onGround:false,facing:1,
- dead:false,deadTimer:0,invuln:60,walkT:0,
- jumping:false,jumpHolding:false,jumpTime:0,
- coyote:0,jumpBuf:0,fallVy:0,
- visSX:1,visSY:1,landSquash:0,
- springFly:false,thrown:false,thrownTimer:0,grabbedBy:null
+const CAT = {
+  idleR: makeCat(false,0), idleL: makeCat(true,0),
+  w1R: makeCat(false,1), w2R: makeCat(false,2),
+  w1L: makeCat(true,1), w2L: makeCat(true,2),
+  angryL: makeCat(true,0,true), angryR: makeCat(false,0,true),
+  crownL: makeCat(true,0,false,true), crownR: makeCat(false,0,false,true)
 };
 
-function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
-function addParts(x,y,color,n=8){for(let i=0;i<n;i++)state.particles.push({x,y,vx:(Math.random()-.5)*5,vy:(Math.random()-.5)*5-2,life:22+Math.random()*12,color})}
-function showMsg(t,f=80){state.msg=t;state.msgTimer=f}
-function updateHUD(){
- document.getElementById('hudLevel').textContent=ALL_NAMES[state.levelIdx]+(state.mode==='xmas'?' 🎄':'');
- document.getElementById('hudScore').textContent='分数: '+state.score;
- document.getElementById('hudLives').textContent='生命: '+state.lives;
+const GRAV_UP = 0.48, GRAV_DOWN = 0.72, MOVE_SPEED = 3.6;
+const JUMP_BASE = -8.8, JUMP_HOLD_ADD = -0.30, JUMP_HOLD_MAX = 24, MAX_FALL = 13.0;
+
+let state = {
+  running: false, levelIdx: 0, mode: 'ground', frame: 0, camX: 0,
+  score: 0, lives: 5, msg: '', msgTimer: 0, particles: [], lvl: null,
+  xmas: null, clearAnim: null
+};
+
+const player = {
+  x: 40, y: 340, w: 18, h: 26, vx: 0, vy: 0, onGround: false, facing: 1,
+  dead: false, deadTimer: 0, invuln: 0, walkT: 0,
+  jumping: false, jumpHolding: false, jumpTime: 0,
+  coyote: 0, jumpBuf: 0, fallVy: 0,
+  visSX: 1, visSY: 1, landSquash: 0,
+  springFly: false, thrown: false, thrownTimer: 0, grabbedBy: null
+};
+
+function overlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
-function spawnShroom(lvl,x,y,vx=1){lvl.shrooms.push({x,y,w:26,h:28,vx,vy:0,active:true,fallen:false,onGround:false})}
-function spawnStar(lvl,x,y,vx=1.2,fromSky=false,popVy=-8.5){lvl.stars.push({x,y,baseY:y,w:20,h:20,vx,vy:popVy,fromSky,bouncing:false,fallen:false})}
-function spawnQBall(lvl,x,y){lvl.qballs.push({x,y,r:16,hit:false})}
-
-function buildMap(idx){
- const world=Math.floor(idx/4)+1; // 1..8
- const sub=(idx%4)+1; // 1..4
- const diff=world-1; // 0..7
-
- const isNightGround=(sub===1&&(world===3||world===6));
- const isUnder=(sub===2);
- const isWater=(idx===5||idx===25); // 2-2, 7-2
- const isTree=(sub===3);
- const isCastle=(sub===4);
- const hard=world>=3;
-
- const themes=[
-  {sky:'#a5b4fc',ground:'#b57237',brick:'#b57237',pipe:'#28b828',hill:'#818cf8'},
-  {sky:'#1e293b',ground:'#334155',brick:'#475569',pipe:'#22c55e',hill:'#0f172a'},
-  {sky:'#fde68a',ground:'#f59e0b',brick:'#ef4444',pipe:'#10b981',hill:'#fbbf24'},
-  {sky:'#fca5a5',ground:'#7f1d1d',brick:'#991b1b',pipe:'#f97316',hill:'#dc2626'}
- ];
- const theme=isNightGround?themes[1]:isCastle?themes[3]:themes[0];
-
- const lvl={name:ALL_NAMES[idx],theme,isCastleBoss:isCastle,isWater,isNightGround,
-  width:WORLD_W,groundY:GY,
-  solids:[],hiddenBlocks:[],fallingTiles:[],breakTiles:[],hiddenSpikes:[],spikes:[],shrooms:[],missiles:[],
-  flyers:[],stars:[],pipes:[],fireballs:[],qballs:[],fallingBlocks:[],flags:[],clothWalls:[],enemies:[],
-  springs:[],whips:[],fireTraps:[],lavaPits:[],fish:[],jellies:[],
-  bridge:null,boss:null,sword:null,checkpointX:20,endX:19600,
-  entryPipe:null,exitPipe:null};
-
- const ground=(x,w)=>lvl.solids.push({type:'ground',x,y:GY,w,h:120});
- const brick=(x,y,w=TILE,h=TILE)=>lvl.solids.push({type:'brick',x,y,w,h});
- const qbox=(x,y,spawn='none')=>lvl.solids.push({type:'question',x,y,w:TILE,h:TILE,hit:false,spawn,bump:0});
- const hidden=(x,y)=>lvl.hiddenBlocks.push({type:'hidden',x,y,w:TILE,h:TILE,revealed:false,kind:'none'});
- const hiddenShroom=(x,y)=>lvl.hiddenBlocks.push({type:'hidden',x,y,w:TILE,h:TILE,revealed:false,kind:'shroom',cd:0});
- const hiddenStar=(x,y)=>lvl.hiddenBlocks.push({type:'hidden',x,y,w:TILE,h:TILE,revealed:false,kind:'star',cd:0});
- const spike=(x,y,w,h)=>lvl.spikes.push({x,y,w,h});
- const hiddenSpike=(x,y,w=TILE,h=12)=>lvl.hiddenSpikes.push({x,y,w,h,revealed:false});
- const pipe=(x,y,w=40,h=96,active=false)=>lvl.pipes.push({type:'pipe',x,y,w,h,fireCd:60,active});
- const missile=(x,dir='down')=>lvl.missiles.push({x,y:GY-24,w:22,h:22,dir,armed:true,active:false,vy:0});
- const flyer=(x,y)=>lvl.flyers.push({x,y,baseY:y,w:24,h:24,vx:-0.55,alive:true,phase:x*0.02});
- const star=(x,y,vx=1.2)=>spawnStar(lvl,x,y,vx,false,-4);
- const qball=(x,y)=>spawnQBall(lvl,x,y);
- const fallBlock=(x,y,w=64,h=32)=>lvl.fallingBlocks.push({x,y,w,h,vy:0,triggered:false,fallen:false});
- const fallTile=(x,y)=>lvl.fallingTiles.push({type:'fallingTile',x,y,w:TILE,h:TILE,vy:0,triggered:false,fallen:false});
- const breakTile=(x,y)=>lvl.breakTiles.push({type:'breakTile',x,y,w:TILE,h:TILE,broken:false});
- const enemy=(x,type='walker')=>lvl.enemies.push({x,y:GY-26,w:24,h:26,vx:type==='turtle'||type==='robot'?0:-0.8,vy:0,type,alive:true,state:'walk',shellTimer:0,onGround:false,throwCd:0,grabbing:0});
- const springTrap=(x,y=GY-20)=>lvl.springs.push({x,y,w:30,h:20,anim:0});
- const flag=(x)=>{lvl.flags.push({x,y:GY-80,w:12,h:80,active:true});lvl.clothWalls.push({x,y:GY-160,w:8,h:160})};
- const whip=(x,y,len=140,baseAngle=0,speed=0.045,dir=1)=>lvl.whips.push({x,y,len,angle:baseAngle,speed,dir});
- const fireTrap=(x,y,dir=1,cd=110)=>lvl.fireTraps.push({x,y,w:24,h:24,dir,cd,timer:Math.floor(Math.random()*cd)});
- const lavaPit=(x,w,fireCd=130)=>lvl.lavaPits.push({x,w,fireCd,timer:Math.floor(Math.random()*fireCd),fireballs:[]});
- const treePlatform=(x,w=96,topY=GY-84)=>{
-  lvl.solids.push({type:'tree',x:x+w/2-10,y:topY+16,w:20,h:GY-topY-16});
-  lvl.solids.push({type:'treeTop',x,y:topY,w,h:18});
- };
-
- // ===== 构建 1-1 风格长图（用于 sub===1 地面关） =====
- function buildMarioGround(){
-  ground(0,160);
-  brick(64,GY-32);brick(96,GY-64);brick(128,GY-96);
-  spike(96,GY-76,TILE,12);hiddenShroom(40,GY-128);
-  ground(224,216);
-  brick(300,GY-64,64,64);
-  hidden(300,GY-128);hiddenStar(332,GY-128);hidden(260,GY-128);hiddenSpike(240,GY-12);
-  qbox(364,GY-128,'none');enemy(390,'walker');springTrap(420,GY-20);
-  missile(480,'down');flyer(540,GY-150);
-  brick(448,GY-128);brick(512,GY-64);hiddenSpike(512,GY-76);hiddenShroom(512,GY-128);hidden(448,GY-160);
-  missile(600,'up');
-  ground(600,260);pipe(640,GY-96,40,96,true);
-  hiddenStar(700,GY-128);hidden(732,GY-160);hiddenSpike(740,GY-12);qbox(756,GY-128,'none');
-  brick(760,GY-128);qbox(792,GY-128,'shroom');brick(824,GY-128);
-  enemy(690,'walker');flyer(900,GY-160);
-  qbox(960,GY-128,'coin');hidden(992,GY-128);hidden(960,GY-160);
-  brick(1080,GY-64);brick(1112,GY-128);hiddenShroom(1144,GY-128);hidden(1144,GY-160);
-  brick(1216,GY-64);hiddenStar(1248,GY-128);qbox(1150,GY-128,'none');hiddenSpike(1250,GY-12);
-  missile(1300,'down');missile(1340,'up');
-  ground(1360,280);enemy(1460,'spring');enemy(1520,'turtle');qbox(1580,GY-128,'none');springTrap(1550,GY-20);
-  hidden(1400,GY-128);hiddenSpike(1430,GY-12);enemy(1600,'walker');
-  star(1660,240,1.2);
-  ground(1680,180);star(1740,210,-1.2);star(1820,230,1.2);
-  hidden(1720,GY-128);hiddenSpike(1780,GY-12);qbox(1840,GY-128,'none');enemy(1700,'walker');
-  ground(1920,280);flag(1980);qbox(1950,GY-128,'coin');
-  hidden(2040,GY-128);hiddenSpike(2080,GY-12);qbox(2120,GY-128,'none');enemy(2100,'turtle');springTrap(2060,GY-20);
-  ground(2240,340);
-  for(let i=0;i<4;i++)for(let j=0;j<=i;j++)brick(2300+j*TILE,GY-(i+1)*TILE);
-  hidden(2500,GY-128);hiddenSpike(2540,GY-12);qbox(2440,GY-128,'none');enemy(2420,'walker');
-  ground(2620,140);
-  brick(2620,GY-32);hiddenSpike(2620,GY-44);
-  brick(2652,GY-64);hiddenSpike(2652,GY-76);
-  brick(2684,GY-96);hiddenSpike(2684,GY-108);
-  qbox(2720,GY-160,'none');
-  fallTile(2760,GY-32);breakTile(2820,GY-32);
-  ground(2920,240);pipe(3020,GY-96,40,96,false);qbox(3070,GY-128,'none');hidden(3102,GY-128);
-  qball(3140,240);fallBlock(3160,192,64,32);
-  hidden(2960,GY-128);hiddenSpike(2990,GY-12);qbox(3120,GY-128,'none');enemy(2960,'walker');
-  ground(3240,280);star(3300,200,1.2);star(3380,220,-1.2);star(3460,200,1.2);
-  hidden(3260,GY-128);hiddenSpike(3420,GY-12);qbox(3500,GY-128,'none');enemy(3350,'spring');springTrap(3480,GY-20);
-  ground(3600,280);flag(3720);qbox(3640,GY-128,'coin');
-  hidden(3660,GY-128);hiddenSpike(3700,GY-12);qbox(3760,GY-128,'none');enemy(3800,'crown');
-  ground(3960,300);brick(4040,GY-128,TILE,128);
-  lvl.solids.push({type:'pole',x:4072,y:GY-128,w:180,h:14});star(4200,GY-140,0);
-  hidden(4100,GY-160);hiddenSpike(4150,GY-12);qbox(4180,GY-128,'none');enemy(4000,'walker');springTrap(4120,GY-20);
-  ground(4320,180);for(let i=0;i<4;i++)spike(4340+i*18,GY-20-i*6,18,20+i*6);
-  hidden(4400,GY-128);hiddenSpike(4440,GY-12);qbox(4460,GY-128,'none');
-
-  for(let x=4600,i=0;x<18400;x+=900,i++){
-   ground(x,480);
-   if(i%2===0)pipe(x+100,GY-96,40,96,i%4===0);
-   const sp=i%4===0?'shroom':i%4===1?'none':i%4===2?'coin':'none';
-   qbox(x+180,GY-128,sp);
-   if(i%3===0)hiddenShroom(x+212,GY-128);else if(i%3===1)hiddenStar(x+212,GY-128);else hidden(x+212,GY-128);
-   hidden(x+212,GY-160);qbox(x+300,GY-128,'none');
-   if(i%2===0)hiddenStar(x+332,GY-128);else hiddenShroom(x+332,GY-128);
-   hiddenSpike(x+150,GY-12);
-   if(i%2===0)springTrap(x+240,GY-20);
-   if(i%2===0)enemy(x+60,i%6===0?'spring':'walker');
-   if(i%3===0)enemy(x+260,i%2===0?'crown':'turtle');
-   if(i%4===1||diff>=2)enemy(x+380,'robot');
-   if(i%4===2)enemy(x+420,'crown');
-   if(i%2===0)flyer(x+420,GY-140);
-   if(i%3===0){brick(x+560,GY-64);hiddenShroom(x+560,GY-128);hiddenSpike(x+560,GY-76);missile(x+700,'down');hidden(x+620,GY-128)}
-   else if(i%3===1){brick(x+560,GY-128);brick(x+624,GY-64);hiddenSpike(x+624,GY-76);hiddenStar(x+624,GY-128);missile(x+720,'up');hidden(x+680,GY-160)}
-   else{fallTile(x+560,GY-32);breakTile(x+620,GY-32);star(x+700,220,i%2===0?1.2:-1.2);hidden(x+660,GY-128);qbox(x+760,GY-128,'none')}
-   if(i%4===1){qball(x+800,240);fallBlock(x+820,192,64,32)}
-   if(i%5===4){hiddenSpike(x+380,GY-12);enemy(x+360,'walker')}
-   if(diff>=4&&i%2===0){springTrap(x+440,GY-20);missile(x+470,i%4===0?'down':'up')}
+function addParts(x, y, color, n = 8) {
+  for (let i = 0; i < n; i++) {
+    state.particles.push({
+      x, y, vx: (Math.random() - .5) * 5, vy: (Math.random() - .5) * 5 - 2,
+      life: 22 + Math.random() * 12, color
+    });
   }
-  ground(18400,300);ground(18800,1000);lvl.endX=19600;
- }
-
- // ================= 地面关 (sub 1): 含 1-1 及夜间地面关 =================
- if(sub===1){
-  buildMarioGround();
-  return lvl;
- }
-
- // ================= 地下/水下关 (sub 2): 短地面入口管道 -> 20000px地下/水下 -> 出口管道 -> 短地面降旗 =================
- if(isUnder){
-  const water=isWater;
-  // 地面入口短区
-  ground(0,460);
-  const inX=300;
-  lvl.entryPipe={x:inX,y:GY-128,w:64,h:128,used:false};
-  lvl.pipes.push({type:'pipe',x:inX,y:GY-128,w:64,h:128,fireCd:9999,active:false,entry:true});
-
-  // 20000px 地图全部挪到地下/水下：从 x=700 到 x=15000
-  const ugStart=700,ugEnd=15000;
-  for(let x=ugStart;x<ugEnd;x+=TILE)lvl.solids.push({type:'brick',x,y:64,w:TILE,h:TILE});
-  const pits = diff>=3 ? [[1800,2000],[3600,3800],[5600,5850],[7600,7800],[9800,10050],[12000,12250],[13600,13800]]
-                       : [[2200,2400],[4600,4800],[7400,7650],[10200,10450],[12600,12800]];
-  for(let x=ugStart;x<ugEnd;x+=TILE){
-   const pit=pits.some(([a,b])=>x>=a&&x<b);
-   if(!pit)lvl.solids.push({type:'ground',x,y:GY,w:TILE,h:120});
-  }
-  for(let x=ugStart+160,i=0;x<ugEnd-260;x+=720,i++){
-   if(i%3===0)hiddenShroom(x,GY-128);else hiddenStar(x,GY-128);
-   qbox(x+70,GY-128,'none');
-   hiddenSpike(x+140,GY-12);
-   if(i%2===0)enemy(x+230,i%4===0?'turtle':'walker');
-   if(i%3===1)springTrap(x+300,GY-20);
-   if(i%4===1)missile(x+390,'down');
-   if(i%2===0)flyer(x+480,GY-180);
-   if(i%3===0){breakTile(x+560,GY-32);fallTile(x+630,GY-32)}
-   if(diff>=2&&i%3===2){enemy(x+420,'robot');enemy(x+510,'crown')}
-   if(water){
-    lvl.fish.push({x:x+280,y:220+Math.sin(i)*60,vx:(i%2===0?-1:1)*(1.3+diff*0.08),baseY:220,phase:i,alive:true});
-    lvl.jellies.push({x:x+460,y:180+Math.cos(i)*50,baseY:180,phase:i,alive:true});
-   }
-  }
-  // 出口管道
-  const outX=15100;
-  lvl.exitPipe={x:outX,y:GY-128,w:64,h:128,used:false};
-  lvl.pipes.push({type:'pipe',x:outX,y:GY-128,w:64,h:128,fireCd:9999,active:false,exit:true});
-  // 出口后短地面终点旗
-  ground(15200,4800);
-  flag(19000);
-  lvl.endX=19800;
-  return lvl;
- }
-
- // ================= 树上关 (sub 3)：隐藏块做落脚点，让玩家能过去 =================
- if(isTree){
-  const treeCount=Math.min(20,12+diff);
-  const gap=hard?560:460;
-  ground(0,360);
-  let tx=440;
-  for(let i=0;i<treeCount;i++,tx+=gap){
-   const w=hard?92:116;
-   const topY=GY-(76+(i%3)*(hard?36:24));
-   treePlatform(tx,w,topY);
-   // 两侧隐藏落脚块：顶出来可以踩着过沟
-   hidden(tx-64,topY+30);
-   hidden(tx+w+32,topY+30);
-   if(i%2===0)hiddenStar(tx+20,topY-64);else hiddenShroom(tx+20,topY-64);
-   qbox(tx+60,topY-64,'none');
-   if(i%2===0)hiddenSpike(tx+36,topY-12,36,12);
-   if(i%2===0)enemy(tx+30,i%5===0?'spring':'walker');
-   if(diff>=3&&i%3===2)enemy(tx+60,'crown');
-   if(diff>=4&&i%4===3)enemy(tx+80,'robot');
-   if(i%3===1)flyer(tx+gap*0.5,topY-120);
-   if(hard&&i%3===2)missile(tx+gap*0.55,i%4===0?'down':'up');
-   if(diff>=5&&i%3===0)springTrap(tx+gap*0.5,topY+30);
-  }
-  const endX=tx+gap;
-  treePlatform(endX,180,GY-96);
-  flag(endX+90);
-  lvl.endX=endX+260;
-  return lvl;
- }
-
- // ================= 岩浆城堡关 (sub 4) =================
- if(isCastle){
-  const pitCount=hard?10:7;
-  let cursor=0;
-  const segLen=hard?840:960;
-  const pitWidth=hard?150:130;
-  for(let i=0;i<pitCount;i++){
-   ground(cursor,segLen);
-   const x=cursor;
-   if(i%2===0)pipe(x+120,GY-96,40,96,i%3===0);
-   const sp=i%3===0?'shroom':i%3===1?'none':'coin';
-   qbox(x+230,GY-128,sp);
-   if(i%2===0)hiddenShroom(x+270,GY-128);else hiddenStar(x+270,GY-128);
-   hiddenSpike(x+330,GY-12);
-   if(i%2===0)springTrap(x+390,GY-20);
-   enemy(x+160,i%4===0?'crown':'walker');
-   if(diff>=2)enemy(x+480,'robot');
-   flyer(x+420,GY-160);
-   whip(x+segLen*0.55,GY-210,hard?150:130,0,hard?0.06:0.045,i%2===0?1:-1);
-   if(hard&&i%2===1)whip(x+segLen*0.75,GY-230,130,Math.PI,0.055,1);
-   fireTrap(x+300,GY-36,i%2===0?1:-1,hard?85:115);
-   cursor+=segLen;
-   lavaPit(cursor,pitWidth,hard?95:135);
-   cursor+=pitWidth;
-  }
-  ground(cursor,1400);
-  const bx=cursor+220,by=GY-6;
-  lvl.bridge={type:'bridge',x:bx,y:by,w:760,h:12,collapsed:false};
-  lvl.boss={x:bx+640,y:by-30,w:20,h:28,facing:-1,alerted:false,swordOut:false,dead:false};
-  lvl.sword={x:bx+600,y:by-14,w:32,h:14};
-  whip(bx+360,GY-210,hard?150:130,0,0.05,1);
-  fireTrap(bx+520,GY-36,-1,hard?85:110);
-  ground(cursor+1700,600);
-  lvl.endX=WORLD_W-100;
-  return lvl;
- }
- return lvl;
 }
-
-function getCols(lvl){
- const arr=lvl.solids.slice();
- for(const hb of lvl.hiddenBlocks)if(hb.revealed)arr.push(hb);
- for(const ft of lvl.fallingTiles)if(!ft.fallen)arr.push(ft);
- for(const bt of lvl.breakTiles)if(!bt.broken)arr.push(bt);
- for(const p of lvl.pipes)arr.push(p);
- if(lvl.bridge&&!lvl.bridge.collapsed)arr.push(lvl.bridge);
- return arr;
+function showMsg(t, f = 80) { state.msg = t; state.msgTimer = f; }
+function updateHUD() {
+  document.getElementById('hudLevel').textContent = ALL_NAMES[state.levelIdx] + (state.mode === 'xmas' ? ' 🎄' : '');
+  document.getElementById('hudScore').textContent = '分数: ' + state.score;
+  document.getElementById('hudLives').textContent = '生命: ' + state.lives;
 }
-function moveEntity(e,cols,bounce=true){
- e.x+=e.vx;
- for(const c of cols){
-  if(overlap(e,c)){
-   if(e.vx>0)e.x=c.x-e.w;else if(e.vx<0)e.x=c.x+c.w;
-   if(bounce)e.vx*=-1;else e.vx=0;
-  }
- }
- const g=e.vy<0?GRAV_UP:GRAV_DOWN;
- e.vy+=g;if(e.vy>MAX_FALL)e.vy=MAX_FALL;
- e.y+=e.vy;e.onGround=false;
- for(const c of cols){
-  if(overlap(e,c)){
-   if(e.vy>0){e.y=c.y-e.h;e.vy=0;e.onGround=true}
-   else if(e.vy<0){e.y=c.y+c.h;e.vy=0}
-  }
- }
-}
-function hitQuestion(q,lvl){
- q.hit=true;q.bump=8;
- if(q.spawn==='none'){showMsg('什么也没有...',40);addParts(q.x+16,q.y+16,'#9ca3af',4);return}
- state.score+=100;addParts(q.x+16,q.y,'#fde047',8);
- if(q.spawn==='shroom'){spawnShroom(lvl,q.x+3,q.y-30,1);showMsg('顶出毒蘑菇！',45)}
- else if(q.spawn==='star'){spawnStar(lvl,q.x+6,q.y-40,0,true,-4);showMsg('顶出星星！',45)}
- else if(q.spawn==='qball'){spawnQBall(lvl,q.x+16,q.y-40);showMsg('顶出？球！',45)}
- else{state.score+=100;showMsg('金币 +100',35)}
-}
-function saveCheckpoint(x){
- state.lvl.checkpointX=x;
- try{localStorage.setItem(CP_KEY,JSON.stringify({level:state.levelIdx,x}))}catch(e){}
- showMsg('✓ 中间旗已存档！',80);
-}
-function loadCheckpoint(idx){
- try{const v=JSON.parse(localStorage.getItem(CP_KEY));if(v&&v.level===idx&&v.x>0&&v.x<WORLD_W-1500)return v.x}catch(e){}
- return 20;
-}
-function clearPlayerState(){
- player.vx=0;player.vy=0;player.dead=false;player.deadTimer=0;player.invuln=60;player.facing=1;
- player.jumping=false;player.jumpHolding=false;player.jumpTime=0;player.onGround=false;
- player.coyote=0;player.jumpBuf=0;player.visSX=1;player.visSY=1;player.landSquash=0;
- player.springFly=false;player.thrown=false;player.thrownTimer=0;player.grabbedBy=null;
-}
-function resetGame(idx=0,useSave=false){
- state.levelIdx=idx;state.score=0;state.lives=3;state.mode='ground';state.xmas=null;
- state.lvl=buildMap(idx);
- const cp=useSave?loadCheckpoint(idx):20;
- state.lvl.checkpointX=cp;
- clearPlayerState();player.x=cp;player.y=GY-70;
- state.camX=Math.max(0,cp-W*.35);state.particles=[];state.msg='';state.msgTimer=0;
- state.running=true;updateHUD();
-}
-function nextLevel(){
- if(state.levelIdx<ALL_NAMES.length-1){
-  state.levelIdx++;state.lvl=buildMap(state.levelIdx);state.mode='ground';state.xmas=null;
-  clearPlayerState();player.x=20;player.y=GY-70;
-  state.camX=0;state.particles=[];state.msg='';state.msgTimer=0;state.running=true;updateHUD();
- }else{
-  state.running=false;
-  showOverlay('🏆 恭喜通关全部32关！','最终得分: '+state.score,'重新开始',()=>{overlay.classList.add('hidden');resetGame(0,false)});
- }
-}
-function enterXmas(){state.mode='xmas';state.xmas={t:0};state.camX=0;state.msg='';state.msgTimer=0;player.dead=false;updateHUD()}
-function killPlayer(reason=''){
- if(player.dead||player.invuln>0)return;
- player.dead=true;player.vy=-7.5;player.vx=0;player.deadTimer=55;
- player.springFly=false;player.thrown=false;player.grabbedBy=null;
- if(reason)showMsg(reason,55);addParts(player.x+9,player.y+13,'#ef4444',12);
-}
-function killBySpringTrap(){
- if(player.dead||player.invuln>0)return;
- player.dead=true;player.springFly=true;player.vy=-20.5;player.vx=0;player.deadTimer=95;
- showMsg('踩到弹簧被弹飞上天了！',80);
- addParts(player.x+9,player.y+13,'#f97316',16);
-}
-function respawnFreshMap(){
- const cp=state.lvl?state.lvl.checkpointX:20;
- state.lvl=buildMap(state.levelIdx);
- state.lvl.checkpointX=cp;
- state.particles=[];state.msg='';state.msgTimer=0;
- clearPlayerState();player.x=cp;player.y=GY-70;
- state.camX=Math.max(0,cp-W*.35);
-}
+function spawnShroom(lvl, x, y, vx = 1) { lvl.shrooms.push({ x, y, w: 26, h: 28, vx, vy: 0, active: true, fallen: false, onGround: false }); }
+function spawnStar(lvl, x, y, vx = 1.2, fromSky = false, popVy = -8.5) { lvl.stars.push({ x, y, baseY: y, w: 20, h: 20, vx, vy: popVy, fromSky, bouncing: false, fallen: false }); }
+function spawnQBall(lvl, x, y) { lvl.qballs.push({ x, y, r: 16, hit: false }); }
+function spawn1UP(lvl, x, y, vx = 1.0) { lvl.oneUps.push({ x, y, w: 24, h: 24, vx, vy: -2.4, active: true, fallen: false, got: false }); }
+function makeRng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
-const keys={left:false,right:false,jump:false,down:false};
-window.addEventListener('keydown',e=>{
- if(['ArrowLeft','KeyA'].includes(e.code))keys.left=true;
- if(['ArrowRight','KeyD'].includes(e.code))keys.right=true;
- if(['ArrowDown','KeyS'].includes(e.code)){keys.down=true;e.preventDefault()}
- if(['ArrowUp','KeyW','Space'].includes(e.code)){keys.jump=true;e.preventDefault()}
-});
-window.addEventListener('keyup',e=>{
- if(['ArrowLeft','KeyA'].includes(e.code))keys.left=false;
- if(['ArrowRight','KeyD'].includes(e.code))keys.right=false;
- if(['ArrowDown','KeyS'].includes(e.code))keys.down=false;
- if(['ArrowUp','KeyW','Space'].includes(e.code))keys.jump=false;
-});
-document.querySelectorAll('.tb').forEach(btn=>{
- const k=btn.dataset.key;
- const on=e=>{e.preventDefault();keys[k]=true},off=e=>{e.preventDefault();keys[k]=false};
- btn.addEventListener('touchstart',on);btn.addEventListener('touchend',off);
- btn.addEventListener('mousedown',on);btn.addEventListener('mouseup',off);
-});
+function buildMap(idx) {
+  const world = Math.floor(idx / 4) + 1;
+  const sub = (idx % 4) + 1;
+  const diff = world - 1;
+  const rng = makeRng(1000 + idx * 7919);
+  const isNightGround = (sub === 1 && (world === 3 || world === 6));
+  const isUnder = (sub === 2);
+  const isWaterTheme = (idx === 5 || idx === 25); // 2-2, 7-2 深蓝地下
+  const isTree = (sub === 3);
+  const isCastle = (sub === 4);
 
-function update(){
- if(!state.running)return;
- if(state.mode==='xmas'){state.xmas.t++;if(state.xmas.t>=170)nextLevel();return}
- if(player.dead){
-  if(player.springFly){
-   player.y+=player.vy;player.vy+=0.35;player.deadTimer--;
-   if(player.deadTimer<=0||player.y<-260){player.springFly=false;player.deadTimer=1}
-   return;
-  }
-  player.vy+=GRAV_DOWN;player.y+=player.vy;player.deadTimer--;
-  if(player.deadTimer<=0){
-   state.lives--;updateHUD();
-   if(state.lives<=0){
-    state.running=false;
-    showOverlay('💀 游戏结束','在 '+ALL_NAMES[state.levelIdx]+' 耗尽了生命。得分: '+state.score,'重新开始',()=>{overlay.classList.add('hidden');resetGame(state.levelIdx,false)});
-   }else respawnFreshMap();
-  }
-  return;
- }
- state.frame++;
- if(player.invuln>0)player.invuln--;
- if(state.msgTimer>0)state.msgTimer--;
- const lvl=state.lvl,cols=getCols(lvl);
- const water=lvl.isWater;
- const gravMul=water?0.55:1;
- const maxFall=water?4.5:MAX_FALL;
+  const themes = [
+    { sky:'#a5b4fc', ground:'#b57237', brick:'#b57237', pipe:'#28b828', hill:'#818cf8' },
+    { sky:'#1e293b', ground:'#334155', brick:'#475569', pipe:'#22c55e', hill:'#0f172a' },
+    { sky:'#fde68a', ground:'#f59e0b', brick:'#ef4444', pipe:'#10b981', hill:'#fbbf24' },
+    { sky:'#fca5a5', ground:'#7f1d1d', brick:'#991b1b', pipe:'#f97316', hill:'#dc2626' }
+  ];
+  const theme = isNightGround ? themes[1] : isCastle ? themes[3] : themes[0];
 
- if(player.grabbedBy){
-  const rb=player.grabbedBy;
-  if(!rb.alive||rb.grabbing<=0){
-   player.grabbedBy=null;player.thrown=true;player.thrownTimer=0;
-   const dir=player.x<rb.x?-1:1;player.vx=dir*9.2;player.vy=-10.5;
-   showMsg('被机器人扔飞了！',60);addParts(player.x+9,player.y+13,'#94a3b8',12);
-  }else{
-   rb.grabbing--;player.x=rb.x+(rb.x<player.x?26:-26);player.y=rb.y-18;player.vx=0;player.vy=0;return;
-  }
- }
- if(player.thrown){
-  player.thrownTimer++;player.vy+=GRAV_UP;player.x+=player.vx;player.y+=player.vy;
-  for(const c of cols){if(overlap(player,c)){killPlayer('被机器人扔出去撞死了！');return}}
-  if(player.y>H+60||player.thrownTimer>110){killPlayer('被机器人扔出去摔死了！');return}
-  const target=Math.max(0,Math.min(WORLD_W-W,player.x-W*.36));state.camX+=(target-state.camX)*0.1;return;
- }
+  const lvl = {
+    name: ALL_NAMES[idx], theme, isCastleBoss: isCastle, isWaterTheme, isNightGround, isUnder,
+    width: WORLD_W, groundY: GY,
+    solids: [], hiddenBlocks: [], fallingTiles: [], breakTiles: [], hiddenSpikes: [], spikes: [],
+    shrooms: [], missiles: [], flyers: [], stars: [], pipes: [], fireballs: [], qballs: [],
+    fallingBlocks: [], flags: [], enemies: [], springs: [], whips: [], fireTraps: [],
+    lavaPits: [], fish: [], jellies: [], oneUps: [],
+    bridge: null, boss: null, sword: null,
+    checkpointX: 20, endX: 19600, entryPipe: null, exitPipe: null, gateX: 0
+  };
 
- // ===== 管道进入：站在管顶或重叠管道上按 ↓/S 立即触发（修复按↓进不去） =====
- if(lvl.entryPipe&&!lvl.entryPipe.used&&keys.down){
-  const ep=lvl.entryPipe;
-  const onTop=player.x+player.w>ep.x&&player.x<ep.x+ep.w&&Math.abs((player.y+player.h)-ep.y)<22;
-  if(overlap(player,ep)||onTop){
-   lvl.entryPipe.used=true;
-   player.x=820;player.y=GY-80;player.vx=0;player.vy=0;
-   state.camX=Math.max(0,820-W*.35);
-   showMsg(lvl.isWater?'按↓进入水下关卡！':'按↓进入地下关卡！',90);
-  }
- }
- if(lvl.exitPipe&&!lvl.exitPipe.used&&keys.down){
-  const xp=lvl.exitPipe;
-  const onTop=player.x+player.w>xp.x&&player.x<xp.x+xp.w&&Math.abs((player.y+player.h)-xp.y)<22;
-  if(overlap(player,xp)||onTop){
-   lvl.exitPipe.used=true;
-   player.x=xp.x-240;player.y=GY-70;player.vx=0;player.vy=0;
-   state.camX=Math.max(0,player.x-W*.35);
-   showMsg('按↓从出口管道回到地面！去降旗！',90);
-  }
- }
+  const ground = (x, w) => lvl.solids.push({ type:'ground', x, y:GY, w, h:120 });
+  const brick = (x, y, w = TILE, h = TILE) => lvl.solids.push({ type:'brick', x, y, w, h });
+  const qbox = (x, y, spawn = 'none') => lvl.solids.push({ type:'question', x, y, w:TILE, h:TILE, hit:false, spawn, bump:0 });
+  const hidden = (x, y) => lvl.hiddenBlocks.push({ type:'hidden', x, y, w:TILE, h:TILE, revealed:false, kind:'none' });
+  const hiddenShroom = (x, y) => lvl.hiddenBlocks.push({ type:'hidden', x, y, w:TILE, h:TILE, revealed:false, kind:'shroom', cd:0 });
+  const hiddenStar = (x, y) => lvl.hiddenBlocks.push({ type:'hidden', x, y, w:TILE, h:TILE, revealed:false, kind:'star', cd:0 });
+  const hidden1UP = (x, y) => lvl.hiddenBlocks.push({ type:'hidden', x, y, w:TILE, h:TILE, revealed:false, kind:'1up', cd:0 });
+  const spike = (x, y, w, h) => lvl.spikes.push({ x, y, w, h });
+  const hiddenSpike = (x, y, w = TILE, h = 12) => lvl.hiddenSpikes.push({ x, y, w, h, revealed:false });
+  const pipe = (x, y, w = 40, h = 96, active = false) => lvl.pipes.push({ type:'pipe', x, y, w, h, fireCd:60, active });
+  const missile = (x, dir = 'down') => lvl.missiles.push({ x, y:GY-24, w:22, h:22, dir, armed:true, active:false, vy:0 });
+  const flyer = (x, y) => lvl.flyers.push({ x, y, baseY:y, w:24, h:24, vx:-0.55, alive:true, phase:x*0.02 });
+  const star = (x, y, vx = 1.2) => spawnStar(lvl, x, y, vx, false, -4);
+  const qball = (x, y) => spawnQBall(lvl, x, y);
+  const fallBlock = (x, y, w = 64, h = 32) => lvl.fallingBlocks.push({ x, y, w, h, vy:0, triggered:false, fallen:false });
+  const fallTile = (x, y) => lvl.fallingTiles.push({ type:'fallingTile', x, y, w:TILE, h:TILE, vy:0, triggered:false, fallen:false });
+  const breakTile = (x, y) => lvl.breakTiles.push({ type:'breakTile', x, y, w:TILE, h:TILE, broken:false });
+  const enemy = (x, type = 'walker') => lvl.enemies.push({
+    x, y: GY - 26, w: 24, h: 26,
+    vx: (type === 'turtle' || type === 'robot') ? 0 : -0.8,
+    vy: 0, type, alive: true, state: 'walk', shellTimer: 0, onGround: false, throwCd: 0, grabbing: 0
+  });
+  const springTrap = (x, y = GY - 20) => lvl.springs.push({ x, y, w:30, h:20, anim:0 });
+  const flag = (x) => lvl.flags.push({ x, y:GY-80, w:12, h:80, active:true });
+  const checkpointFlag = (x) => lvl.flags.push({ x, y:GY-76, w:10, h:76, active:true, checkpoint:true });
+  const whip = (x, y, len = 140, baseAngle = 0, speed = 0.045, dir = 1) => lvl.whips.push({ x, y, len, angle:baseAngle, speed, dir });
+  const fireTrap = (x, y, dir = 1, cd = 110) => lvl.fireTraps.push({ x, y, w:24, h:24, dir, cd, timer:Math.floor(Math.random()*cd) });
+  const lavaPit = (x, w, fireCd = 130) => lvl.lavaPits.push({ x, w, fireCd, timer:Math.floor(Math.random()*fireCd), fireballs:[] });
+  const treePlatform = (x, w = 96, topY = GY - 84) => {
+    lvl.solids.push({ type:'tree', x:x+w/2-10, y:topY+16, w:20, h:GY-topY-16 });
+    lvl.solids.push({ type:'treeTop', x, y:topY, w, h:18 });
+  };
+  const addThreeCheckpoints = (endX) => {
+    checkpointFlag(Math.floor(endX * 0.25));
+    checkpointFlag(Math.floor(endX * 0.5));
+    checkpointFlag(Math.floor(endX * 0.75));
+  };
 
- const dir=(keys.right?1:0)-(keys.left?1:0);
- if(dir!==0){player.vx=dir*MOVE_SPEED*(water?0.85:1);player.facing=dir;player.walkT+=0.22}
- else{player.vx*=0.74;if(Math.abs(player.vx)<0.1)player.vx=0}
-
- if(water&&keys.jump){player.vy-=0.45;if(player.vy<-4.2)player.vy=-4.2}
-
- if(keys.jump)player.jumpBuf=7;else if(player.jumpBuf>0)player.jumpBuf--;
- if(player.onGround)player.coyote=7;else if(player.coyote>0)player.coyote--;
-
- if(!water&&player.jumpBuf>0&&player.coyote>0&&!player.jumping){
-  player.jumping=true;player.jumpHolding=true;player.jumpTime=0;
-  player.vy=JUMP_BASE;player.onGround=false;player.coyote=0;player.jumpBuf=0;
- }
- if(!water&&player.jumping&&player.jumpHolding){
-  if(keys.jump&&player.jumpTime<JUMP_HOLD_MAX){player.vy+=JUMP_HOLD_ADD;player.jumpTime++}
-  else player.jumpHolding=false;
- }
- if(water&&player.onGround&&keys.jump){player.vy=-4.0;player.onGround=false}
-
- player.x+=player.vx;
- if(player.x<0){player.x=0;player.vx=0}
- for(const c of cols){
-  if(overlap(player,c)){
-   if(player.vx>0)player.x=c.x-player.w;else if(player.vx<0)player.x=c.x+c.w;
-   player.vx=0;
-  }
- }
- for(const sp of lvl.springs){
-  const fromTop=player.vy>0&&(player.y+player.h-player.vy)<=sp.y+10;
-  if(!fromTop&&overlap(player,sp)){
-   if(player.x+player.w/2<sp.x+sp.w/2)player.x=sp.x-player.w;else player.x=sp.x+sp.w;
-   player.vx=0;
-  }
- }
-
- const prevBottom=player.y+player.h;
- const g=(player.vy<0?GRAV_UP:GRAV_DOWN)*gravMul;
- player.vy+=g;if(player.vy>maxFall)player.vy=maxFall;
- const prevVy=player.vy;
- player.y+=player.vy;
- const wasAir=!player.onGround;
- player.onGround=false;
- for(const c of cols){
-  if(overlap(player,c)){
-   if(player.vy>0){
-    player.y=c.y-player.h;player.vy=0;player.onGround=true;
-    if(c.type==='fallingTile'&&!c.triggered){c.triggered=true;c.vy=1.2;showMsg('地板下陷！',40)}
-    if(c.type==='breakTile'&&!c.broken){c.broken=true;showMsg('黄条碎裂！',40);addParts(c.x+16,c.y+16,'#facc15',8)}
-   }else if(player.vy<0){
-    player.y=c.y+c.h;player.vy=1;
-    if(c.type==='question'&&!c.hit)hitQuestion(c,lvl);
-   }
-  }
- }
- player.fallVy=prevVy;
- if(player.onGround){
-  if(wasAir&&prevVy>4)player.landSquash=Math.min(0.26,prevVy*0.022);
-  player.jumping=false;player.jumpHolding=false;player.jumpTime=0;
- }
- let tSY=1,tSX=1;
- if(!player.onGround){
-  if(player.vy<-2.5){tSY=1.12;tSX=0.90}
-  else if(player.vy>4){tSY=1.07;tSX=0.94}
- }
- if(player.landSquash>0.002){tSY=1-player.landSquash;tSX=1+player.landSquash*0.7;player.landSquash*=0.84}
- player.visSY+=(tSY-player.visSY)*0.22;player.visSX+=(tSX-player.visSX)*0.22;
-
- for(const sp of lvl.springs){
-  if(sp.anim>0)sp.anim*=0.88;
-  const topOverlap=player.x+player.w>sp.x&&player.x<sp.x+sp.w;
-  if(topOverlap&&player.vy>0&&prevBottom<=sp.y+8&&player.y+player.h>=sp.y){
-   sp.anim=14;killBySpringTrap();return;
-  }
- }
-
- for(const s of lvl.solids)if(s.type==='question'&&s.bump>0)s.bump*=0.8;
-
- for(const hb of lvl.hiddenBlocks){
-  if(hb.cd>0)hb.cd--;
-  if(!hb.revealed){
-   if(player.vy<0){
-    const head={x:player.x,y:player.y-4,w:player.w,h:6};
-    if(overlap(head,hb)){
-     hb.revealed=true;player.y=hb.y+hb.h;player.vy=1;
-     if(hb.kind==='shroom')showMsg('顶出无限毒蘑菇块！',55);
-     else if(hb.kind==='star')showMsg('顶出无限蹦星块！',55);
-     else showMsg('顶出隐藏块！',45);
-     addParts(hb.x+16,hb.y+16,'#fde047',10);
+  // ================= 1-1 独占固定地图 =================
+  if (idx === 0) {
+    ground(0,160);
+    brick(64,GY-32); brick(96,GY-64); brick(128,GY-96);
+    spike(96,GY-76,TILE,12); hidden1UP(40,GY-128);
+    ground(224,216);
+    brick(300,GY-64,64,64);
+    hidden(300,GY-128); hiddenStar(332,GY-128); hidden(260,GY-128); hiddenSpike(240,GY-12);
+    qbox(364,GY-128,'none'); enemy(390,'walker'); springTrap(420,GY-20);
+    missile(480,'down'); flyer(540,GY-150);
+    brick(448,GY-128); brick(512,GY-64); hiddenSpike(512,GY-76); hiddenShroom(512,GY-128); hidden(448,GY-160);
+    missile(600,'up');
+    ground(600,260); pipe(640,GY-96,40,96,true);
+    hiddenStar(700,GY-128); hidden(732,GY-160); hiddenSpike(740,GY-12); qbox(756,GY-128,'none');
+    brick(760,GY-128); qbox(792,GY-128,'shroom'); brick(824,GY-128);
+    enemy(690,'walker'); flyer(900,GY-160);
+    qbox(960,GY-128,'coin'); hidden(992,GY-128); hidden(960,GY-160);
+    brick(1080,GY-64); brick(1112,GY-128); hiddenShroom(1144,GY-128); hidden(1144,GY-160);
+    brick(1216,GY-64); hiddenStar(1248,GY-128); qbox(1150,GY-128,'none'); hiddenSpike(1250,GY-12);
+    missile(1300,'down'); missile(1340,'up');
+    ground(1360,280); enemy(1460,'spring'); enemy(1520,'turtle'); qbox(1580,GY-128,'none'); springTrap(1550,GY-20);
+    hidden(1400,GY-128); hiddenSpike(1430,GY-12); enemy(1600,'walker');
+    star(1660,240,1.2);
+    ground(1680,180); star(1740,210,-1.2); star(1820,230,1.2);
+    hidden(1720,GY-128); hiddenSpike(1780,GY-12); qbox(1840,GY-128,'none'); enemy(1700,'walker');
+    ground(1920,280); qbox(1950,GY-128,'coin');
+    hidden(2040,GY-128); hiddenSpike(2080,GY-12); qbox(2120,GY-128,'none'); enemy(2100,'turtle'); springTrap(2060,GY-20);
+    ground(2240,340);
+    for (let i = 0; i < 4; i++) for (let j = 0; j <= i; j++) brick(2300 + j*TILE, GY - (i+1)*TILE);
+    hidden(2500,GY-128); hiddenSpike(2540,GY-12); qbox(2440,GY-128,'none'); enemy(2420,'walker');
+    ground(2620,140);
+    brick(2620,GY-32); hiddenSpike(2620,GY-44);
+    brick(2652,GY-64); hiddenSpike(2652,GY-76);
+    brick(2684,GY-96); hiddenSpike(2684,GY-108);
+    qbox(2720,GY-160,'none');
+    fallTile(2760,GY-32); breakTile(2820,GY-32);
+    ground(2920,240); pipe(3020,GY-96,40,96,false); qbox(3070,GY-128,'none'); hidden(3102,GY-128);
+    qball(3140,240); fallBlock(3160,192,64,32);
+    hidden(2960,GY-128); hiddenSpike(2990,GY-12); qbox(3120,GY-128,'none'); enemy(2960,'walker');
+    ground(3240,280); star(3300,200,1.2); star(3380,220,-1.2); star(3460,200,1.2);
+    hidden(3260,GY-128); hiddenSpike(3420,GY-12); qbox(3500,GY-128,'none'); enemy(3350,'spring'); springTrap(3480,GY-20);
+    ground(3600,280); qbox(3640,GY-128,'coin'); hidden(3660,GY-128); hiddenSpike(3700,GY-12);
+    qbox(3760,GY-128,'none'); enemy(3800,'crown');
+    ground(3960,300); brick(4040,GY-128,TILE,128);
+    lvl.solids.push({ type:'pole', x:4072, y:GY-128, w:180, h:14 });
+    star(4200,GY-140,0);
+    hidden(4100,GY-160); hiddenSpike(4150,GY-12); qbox(4180,GY-128,'none'); enemy(4000,'walker'); springTrap(4120,GY-20);
+    ground(4320,180);
+    for (let i = 0; i < 4; i++) spike(4340+i*18,GY-20-i*6,18,20+i*6);
+    hidden(4400,GY-128); hiddenSpike(4440,GY-12); qbox(4460,GY-128,'none');
+    for (let x = 4600, i = 0; x < 18400; x += 900, i++) {
+      ground(x,480);
+      if (i % 2 === 0) pipe(x+100,GY-96,40,96,i%4===0);
+      const sp = i%4===0 ? 'shroom' : i%4===1 ? 'none' : i%4===2 ? 'coin' : 'none';
+      qbox(x+180,GY-128,sp);
+      if (i%3===0) hiddenShroom(x+212,GY-128); else if (i%3===1) hiddenStar(x+212,GY-128); else hidden(x+212,GY-128);
+      if (i%7===3) hidden1UP(x+212,GY-160);
+      hidden(x+212,GY-160); qbox(x+300,GY-128,'none');
+      if (i%2===0) hiddenStar(x+332,GY-128); else hiddenShroom(x+332,GY-128);
+      hiddenSpike(x+150,GY-12);
+      if (i%2===0) springTrap(x+240,GY-20);
+      if (i%2===0) enemy(x+60,i%6===0?'spring':'walker');
+      if (i%3===0) enemy(x+260,i%2===0?'crown':'turtle');
+      if (i%4===2) enemy(x+420,'crown');
+      if (i%2===0) flyer(x+420,GY-140);
+      if (i%3===0) { brick(x+560,GY-64); hiddenShroom(x+560,GY-128); hiddenSpike(x+560,GY-76); missile(x+700,'down'); hidden(x+620,GY-128); }
+      else if (i%3===1) { brick(x+560,GY-128); brick(x+624,GY-64); hiddenSpike(x+624,GY-76); hiddenStar(x+624,GY-128); missile(x+720,'up'); hidden(x+680,GY-160); }
+      else { fallTile(x+560,GY-32); breakTile(x+620,GY-32); star(x+700,220,i%2===0?1.2:-1.2); hidden(x+660,GY-128); qbox(x+760,GY-128,'none'); }
+      if (i%4===1) { qball(x+800,240); fallBlock(x+820,192,64,32); }
+      if (i%5===4) { hiddenSpike(x+380,GY-12); enemy(x+360,'walker'); }
     }
-   }
-  }else{
-   if(hb.kind==='shroom'&&hb.cd<=0){hb.cd=85;spawnShroom(lvl,hb.x+3,hb.y-28,Math.random()<0.5?-1:1);addParts(hb.x+16,hb.y+8,'#a855f7',6)}
-   else if(hb.kind==='star'&&hb.cd<=0){
-    hb.cd=75;const vx=(Math.random()<0.5?-1:1)*(1+Math.random()*0.8);
-    spawnStar(lvl,hb.x+6,hb.y-24,vx,true,-8.8);addParts(hb.x+16,hb.y+8,'#fde047',6);
-   }
+    ground(18400,300); ground(18800,1000);
+    lvl.endX = 19600; lvl.gateX = 19780;
+    addThreeCheckpoints(lvl.endX); flag(19000);
+    return lvl;
   }
- }
 
- for(const hs of lvl.hiddenSpikes){
-  if(!hs.revealed){
-   if(overlap(player,{x:hs.x,y:hs.y-4,w:hs.w,h:hs.h+6})&&player.vy>=0){hs.revealed=true;showMsg('踩出隐藏刺！',45)}
-  }
-  if(hs.revealed&&overlap(player,{x:hs.x,y:hs.y,w:hs.w,h:hs.h}))killPlayer('被隐藏刺扎到了！');
- }
- for(const sp of lvl.spikes)if(overlap(player,sp))killPlayer('踩到尖刺了！');
+  // ================= X-2 地下关（1-2,2-2,3-2...8-2）硬隔离 =================
+  if (isUnder) {
+    // 入口短地面：只有平地和绿色入口管道，绝无1-1台阶柱子
+    ground(0, 600);
+    const inX = 220;
+    lvl.entryPipe = { x: inX, y: GY - 64, w: 64, h: 64, used: false };
+    lvl.pipes.push({ type:'pipe', x: inX, y: GY - 64, w: 64, h: 64, fireCd: 9999, active: false, entry: true });
 
- for(const fl of lvl.flags){
-  if(!fl.active)continue;
-  if(overlap(player,{x:fl.x-6,y:fl.y,w:24,h:fl.h})){fl.active=false;saveCheckpoint(fl.x+40);addParts(fl.x,fl.y+30,'#22c55e',12)}
- }
-
- for(const sh of lvl.shrooms){
-  if(!sh.active||sh.fallen)continue;
-  moveEntity(sh,cols,true);
-  if(sh.y>H+90){sh.fallen=true;continue}
-  if(overlap(player,sh))killPlayer('碰到毒蘑菇了！');
- }
-
- for(const e of lvl.enemies){
-  if(!e.alive)continue;
-  if(e.throwCd>0)e.throwCd--;
-  if(e.type==='robot'){
-   if(e.vx===0)e.vx=-0.5;
-   moveEntity(e,cols,true);if(Math.abs(e.vx)<0.2)e.vx=0.5;
-   if(e.y>H+90){e.alive=false;continue}
-   const dx=(player.x+player.w/2)-(e.x+e.w/2);
-   const dy=(player.y+player.h/2)-(e.y+e.h/2);
-   if(e.throwCd===0&&Math.abs(dx)<90&&Math.abs(dy)<75&&!player.thrown&&!player.grabbedBy){
-    e.grabbing=16;e.throwCd=140;player.grabbedBy=e;showMsg('机器人抓住了主角！',55);return;
-   }
-  }else{
-   if(e.type==='turtle'){
-    if(e.state==='walk')e.vx=-0.7;
-    else if(e.state==='shell'){e.vx=0;e.shellTimer++;if(e.shellTimer>200){e.state='walk';e.shellTimer=0}}
-    else if(e.state==='shell_move'&&e.vx===0)e.vx=6.5;
-   }else if(e.vx===0)e.vx=-0.8;
-   moveEntity(e,cols,true);
-   if(e.y>H+90){e.alive=false;continue}
-  }
-  if(overlap(player,e)){
-   const stomp=player.fallVy>1&&player.y<e.y+12;
-   if(stomp){
-    if(e.type==='spring'||e.type==='crown'){killPlayer(e.type==='spring'?'踩到弹簧团子，直接死掉！':'踩到皇冠团子，直接死掉！');return}
-    if(e.type==='robot'){e.grabbing=16;e.throwCd=140;player.grabbedBy=e;showMsg('踩机器人也被抓起扔飞！',55);return}
-    if(e.type==='turtle'){
-     player.vy=-7.5;player.onGround=false;player.jumping=true;player.jumpHolding=false;player.jumpTime=0;
-     if(e.state==='walk'){e.state='shell';e.shellTimer=0}
-     else if(e.state==='shell'){e.state='shell_move';e.vx=player.x<e.x?6.5:-6.5}
-    }else{
-     e.alive=false;player.vy=-7.5;player.onGround=false;player.jumping=true;player.jumpHolding=false;player.jumpTime=0;
-     state.score+=200;addParts(e.x+12,e.y+12,'#22c55e',8);
+    // 地下长段 700 ~ 15000
+    const ugStart = 700, ugEnd = 15000;
+    for (let x = ugStart; x < ugEnd; x += TILE) {
+      lvl.solids.push({ type:'brick', x, y: 56, w: TILE, h: TILE });
     }
-   }else{
-    if(e.type==='turtle'&&e.state==='shell'){e.state='shell_move';e.vx=player.x<e.x?6.5:-6.5}
-    else killPlayer('被怪物碰到了！');
-   }
-  }
- }
 
- for(const f of lvl.flyers){
-  if(!f.alive)continue;
-  f.x+=f.vx;f.y=f.baseY+Math.sin(state.frame*0.05+f.phase)*18;
-  for(const c of cols){if(overlap(f,c)){f.x-=f.vx;f.vx*=-1;break}}
-  if(f.x<state.camX-260){f.x=state.camX+W+180;f.vx=-Math.abs(f.vx)}
-  if(overlap(player,f)){
-   const stomp=player.vy>1&&(player.y+player.h-player.vy)<=f.y+14;
-   if(stomp){f.alive=false;player.vy=-8.2;player.onGround=false;player.jumping=true;player.jumpHolding=false;player.jumpTime=0;state.score+=200;addParts(f.x+12,f.y+12,'#38bdf8',10);showMsg('踩掉飞行团子！',40)}
-   else killPlayer('被飞行团子撞到了！');
-  }
- }
+    // 随着 world 提升，坑更多更宽更危险
+    const pitCount = 4 + diff; // 1-2:4坑 ... 8-2:11坑
+    const pits = [];
+    let px = 1700;
+    for (let i = 0; i < pitCount && px < ugEnd - 1000; i++) {
+      const pw = 120 + Math.min(120, diff * 15);
+      pits.push([px, px + pw]);
+      px += 950 - Math.min(250, diff * 25);
+    }
+    for (let x = ugStart; x < ugEnd; x += TILE) {
+      const pit = pits.some(([a, b]) => x >= a && x < b);
+      if (!pit) lvl.solids.push({ type:'ground', x, y: GY, w: TILE, h: 120 });
+    }
 
- for(const f of lvl.fish){
-  if(!f.alive)continue;
-  f.x+=f.vx;f.y=f.baseY+Math.sin(state.frame*0.06+f.phase)*40;
-  if(overlap(player,f))killPlayer('被鱼咬到了！');
- }
- for(const j of lvl.jellies){
-  if(!j.alive)continue;
-  j.y=j.baseY+Math.sin(state.frame*0.05+j.phase)*50;
-  if(overlap(player,{x:j.x-14,y:j.y-18,w:28,h:36}))killPlayer('被水母电到了！');
- }
+    // 地下机关密度随 world 大幅提升
+    const step = Math.max(420, 760 - diff * 40);
+    for (let x = ugStart + 160, i = 0; x < ugEnd - 280; x += step, i++) {
+      if (i % 3 === 0) hiddenShroom(x, GY - 128); else hiddenStar(x, GY - 128);
+      if (i % 5 === 2) hidden1UP(x + 20, GY - 128);
+      qbox(x + 64, GY - 128, i % 4 === 0 ? 'shroom' : 'none');
+      hiddenSpike(x + 140, GY - 12);
+      if (i % 2 === 0) enemy(x + 210, i % 4 === 0 ? 'turtle' : 'walker');
+      if (diff >= 1 && i % 3 === 1) springTrap(x + 280, GY - 20);
+      if (diff >= 1 && i % 3 === 0) missile(x + 360, i % 2 === 0 ? 'down' : 'up');
+      if (i % 2 === 0) flyer(x + 450, GY - 170);
+      if (i % 3 === 0) { breakTile(x + 520, GY - 32); fallTile(x + 580, GY - 32); }
+      if (diff >= 2 && i % 2 === 1) { enemy(x + 390, 'robot'); enemy(x + 470, 'crown'); }
+      if (diff >= 4 && i % 2 === 0) { spike(x + 300, GY - 12, 64, 12); missile(x + 620, 'down'); }
+      if (diff >= 6 && i % 3 === 0) { enemy(x + 560, 'crown'); springTrap(x + 640, GY - 20); }
+      // 2-2 / 7-2：换成鱼和水母怪（但物理仍普通地下重力）
+      if (isWaterTheme) {
+        lvl.fish.push({ x: x + 260, y: GY - 100, vx: (i % 2 === 0 ? -1 : 1) * (1.2 + diff * 0.05), baseY: GY - 100, phase: i, alive: true });
+        lvl.jellies.push({ x: x + 420, y: GY - 130, baseY: GY - 130, phase: i, alive: true });
+      }
+    }
 
- for(const m of lvl.missiles){
-  if(!m.active){
-   if(player.x+player.w<m.x-70)m.armed=true;
-   if(m.armed&&player.x+player.w>=m.x-32){
-    m.armed=false;m.active=true;
-    if(m.dir==='down'){m.y=-40;m.vy=1.5;showMsg('天上导弹掉落！',50)}
-    else{m.y=H+40;m.vy=-2.4;showMsg('地面导弹升空！',50)}
-   }
-  }else{
-   if(m.dir==='down'){m.vy+=0.35;m.y+=m.vy;if(m.y>H+90)m.active=false}
-   else{m.vy-=0.18;m.y+=m.vy;if(m.y<-90)m.active=false}
-   if(overlap(player,m))killPlayer('被导弹击中了！');
+    // 出口管道 + 出口后短地面降旗
+    const outX = 15100;
+    lvl.exitPipe = { x: outX, y: GY - 64, w: 64, h: 64, used: false };
+    lvl.pipes.push({ type:'pipe', x: outX, y: GY - 64, w: 64, h: 64, fireCd: 9999, active: false, exit: true });
+    ground(15200, 4800);
+    lvl.endX = 19800; lvl.gateX = 19900;
+    addThreeCheckpoints(lvl.endX);
+    flag(19000);
+    return lvl;
   }
- }
 
- for(const lp of lvl.lavaPits){
-  lp.timer--;
-  if(lp.timer<=0){lp.timer=lp.fireCd;lp.fireballs.push({x:lp.x+lp.w/2,y:H+20,vx:0,vy:-4.8,phase:'up'})}
-  for(let i=lp.fireballs.length-1;i>=0;i--){
-   const fb=lp.fireballs[i];
-   if(fb.phase==='up'){fb.y+=fb.vy;if(fb.y<20){fb.phase='down';fb.vy=2.6}}
-   else{fb.vy+=0.25;fb.y+=fb.vy;if(fb.y>H+40)lp.fireballs.splice(i,1)}
-   if(overlap(player,{x:fb.x-10,y:fb.y-10,w:20,h:20}))killPlayer('被岩浆火球击中了！');
+  // ================= X-1 地面关（除1-1外）：18种地形模板且随世界加难 =================
+  function buildGroundTemplate(t, x) {
+    const w = 620 + Math.floor(rng() * 220);
+    switch (t % 18) {
+      case 0: ground(x,w); for(let s=0;s<3;s++){ brick(x+80+s*60,GY-(s+1)*32,TILE,(s+1)*32); if(s===1) spike(x+80+s*60,GY-(s+1)*32-12,TILE,12); if(s%2===0) hidden(x+80+s*60,GY-(s+1)*32-40); } enemy(x+320,'walker'); qbox(x+400,GY-128,'none'); break;
+      case 1: ground(x,w); brick(x+120,GY-64,64,64); hidden(x+120,GY-128); hiddenStar(x+152,GY-128); hiddenSpike(x+152,GY-76); brick(x+240,GY-96,TILE,96); hiddenShroom(x+240,GY-160); enemy(x+340,'turtle'); break;
+      case 2: ground(x,w); pipe(x+100,GY-96,40,96,true); brick(x+220,GY-128); qbox(x+252,GY-128,'shroom'); brick(x+284,GY-128); hidden1UP(x+190,GY-128); enemy(x+360,'walker'); break;
+      case 3: ground(x,260); for(let k=0;k<3;k++){ brick(x+300+k*64,GY-96-((k%2)*32),64,16); hidden(x+310+k*64,GY-48); } ground(x+520,120); flyer(x+380,GY-150); break;
+      case 4: ground(x,w); for(let i=0;i<4;i++) for(let j=0;j<=i;j++) brick(x+100+j*TILE,GY-(i+1)*TILE); hiddenStar(x+140,GY-160); enemy(x+280,'walker'); qbox(x+360,GY-128,'coin'); break;
+      case 5: ground(x,w); for(let k=0;k<4;k++) qbox(x+90+k*64,k%2?GY-160:GY-128,k===1?'shroom':'none'); hiddenShroom(x+340,GY-128); hiddenSpike(x+220,GY-12); enemy(x+420,'spring'); break;
+      case 6: ground(x,w); fallTile(x+140,GY-32); breakTile(x+200,GY-32); qball(x+280,240); fallBlock(x+310,192,64,32); hiddenStar(x+240,GY-128); enemy(x+380,'walker'); break;
+      case 7: ground(x,w); brick(x+100,GY-80,64,16); brick(x+230,GY-112,64,16); hidden1UP(x+250,GY-160); springTrap(x+340,GY-20); hiddenSpike(x+400,GY-12); flyer(x+300,GY-160); break;
+      case 8: ground(x,220); hidden(x+240,GY-64); hidden(x+300,GY-64); ground(x+360,260); missile(x+250,'down'); missile(x+290,'up'); enemy(x+450,'turtle'); break;
+      case 9: ground(x,w); for(let i=0;i<4;i++) spike(x+140+i*18,GY-20-i*6,18,20+i*6); hiddenStar(x+220,GY-160); springTrap(x+360,GY-20); qbox(x+420,GY-128,'none'); break;
+      case 10: ground(x,200); for(let k=0;k<5;k++) brick(x+220+k*56,GY-96-((k%2)*32),56,16); hidden(x+280,GY-48); ground(x+540,140); flyer(x+380,GY-150); break;
+      case 11: ground(x,w); pipe(x+80,GY-96,40,96,false); pipe(x+280,GY-96,40,96,false); hiddenShroom(x+180,GY-128); qbox(x+360,GY-128,'shroom'); enemy(x+440,'walker'); break;
+      case 12: ground(x,w); for(let k=0;k<3;k++){ brick(x+100+k*60,GY-(k+1)*30,TILE,(k+1)*30); hiddenSpike(x+100+k*60,GY-(k+1)*30-12); } hidden1UP(x+340,GY-128); enemy(x+420,'spring'); break;
+      case 13: ground(x,w); qbox(x+100,GY-128,'none'); hidden(x+160,GY-128); hiddenStar(x+160,GY-160); if(diff>=1) enemy(x+280,'robot'); enemy(x+380,'crown'); springTrap(x+460,GY-20); break;
+      case 14: ground(x,w); brick(x+120,GY-128,TILE,128); lvl.solids.push({type:'pole',x:x+152,y:GY-128,w:180,h:14}); star(x+300,GY-140,0); hiddenSpike(x+320,GY-12); enemy(x+440,'walker'); break;
+      case 15: ground(x,180); for(let k=0;k<4;k++) hidden(x+200+k*56,GY-64); ground(x+440,180); missile(x+320,'down'); flyer(x+360,GY-160); break;
+      case 16: ground(x,w); springTrap(x+120,GY-20); springTrap(x+240,GY-20); hidden1UP(x+180,GY-160); qbox(x+340,GY-128,'coin'); enemy(x+420,'turtle'); break;
+      default: ground(x,w); brick(x+80,GY-64); qbox(x+112,GY-64,'none'); hidden(x+144,GY-64); brick(x+240,GY-128); hiddenShroom(x+272,GY-128); enemy(x+380,'walker'); flyer(x+320,GY-170); break;
+    }
+    // 世界越高额外追加更多机关
+    if (diff >= 3) { missile(x + w - 90, 'down'); hiddenSpike(x + w - 160, GY - 12); }
+    if (diff >= 5) { enemy(x + w - 130, 'crown'); enemy(x + 60, 'robot'); springTrap(x + 40, GY - 20); }
+    return w;
   }
-  if(player.x+player.w>lp.x&&player.x<lp.x+lp.w&&player.y+player.h>GY+10)killPlayer('掉进岩浆里了！');
- }
 
- for(const p of lvl.pipes){
-  if(!p.active||p.entry||p.exit)continue;
-  p.fireCd--;
-  if(p.fireCd<=0){
-   p.fireCd=lvl.isCastleBoss?80:110;
-   const dirs=lvl.isCastleBoss?[[1,0],[-1,0],[0,-1]]:[[1,0],[0,-1],[-1,0],[0,1]];
-   const d=dirs[Math.floor(Math.random()*dirs.length)];
-   lvl.fireballs.push({x:p.x+p.w/2,y:p.y,vx:d[0]*3.2,vy:d[1]*3.2,life:170,r:8});
+  if (sub === 1) {
+    let cur = 0, lastT = -1;
+    ground(0, 360);
+    while (cur < 18400) {
+      let t = Math.floor(rng() * 18);
+      if (t === lastT) t = (t + 1) % 18;
+      lastT = t;
+      cur += buildGroundTemplate(t, cur);
+      if (cur < 18400 && rng() < 0.45) cur += 80;
+    }
+    ground(cur, 600); ground(cur + 600, 1200);
+    lvl.endX = WORLD_W - 400; lvl.gateX = WORLD_W - 200;
+    addThreeCheckpoints(lvl.endX); flag(lvl.endX - 200);
+    return lvl;
   }
- }
- for(const ft of lvl.fireTraps){
-  ft.timer--;
-  if(ft.timer<=0){ft.timer=ft.cd;lvl.fireballs.push({x:ft.x+12,y:ft.y+12,vx:ft.dir*3.4,vy:-2.2,life:160,r:9})}
- }
 
- if(lvl.whips.length){
-  for(const wp of lvl.whips){
-   wp.angle+=wp.speed*wp.dir;
-   const segs=8,segLen=wp.len/segs;
-   for(let s=1;s<=segs;s++){
-    const px=wp.x+Math.cos(wp.angle)*segLen*s;
-    const py=wp.y+Math.sin(wp.angle)*segLen*s;
-    const cx=player.x+player.w/2,cy=player.y+player.h/2;
-    if(Math.hypot(cx-px,cy-py)<14){killPlayer('被旋转鞭子抽中了！');return}
-   }
+  // ================= X-3 树上关 =================
+  if (isTree) {
+    const treeCount = Math.min(18, 10 + diff * 2);
+    const gap = 360;
+    ground(0, 360);
+    let tx = 440;
+    for (let i = 0; i < treeCount; i++, tx += gap) {
+      const w = 104, topY = GY - (68 + (i % 3) * 20);
+      treePlatform(tx, w, topY);
+      hidden(tx - 48, topY + 30); hidden(tx + w + 12, topY + 30);
+      if (i % 3 === 0) hiddenShroom(tx + 16, topY - 64); else hiddenStar(tx + 16, topY - 64);
+      if (i % 5 === 2) hidden1UP(tx + 50, topY - 64);
+      qbox(tx + 56, topY - 64, 'none');
+      if (i % 3 === 0) hiddenSpike(tx + 34, topY - 12, 32, 12);
+      if (i % 2 === 0) enemy(tx + 26, i % 5 === 0 ? 'spring' : 'walker');
+      if (diff >= 2 && i % 3 === 2) enemy(tx + 60, 'crown');
+      if (diff >= 4 && i % 3 === 1) enemy(tx + 78, 'robot');
+      if (i % 3 === 1) flyer(tx + gap * 0.5, topY - 120);
+      if (diff >= 3 && i % 3 === 2) missile(tx + gap * 0.5, i % 2 === 0 ? 'down' : 'up');
+      if (diff >= 5 && i % 2 === 0) springTrap(tx + gap * 0.5, topY + 20);
+    }
+    const endX = tx + gap;
+    treePlatform(endX, 180, GY - 96);
+    lvl.endX = endX + 260; lvl.gateX = endX + 400;
+    addThreeCheckpoints(lvl.endX); flag(endX + 90);
+    return lvl;
   }
- }
 
- for(let i=lvl.fireballs.length-1;i>=0;i--){
-  const fb=lvl.fireballs[i];
-  fb.x+=fb.vx;fb.y+=fb.vy;fb.vy+=0.06;fb.life--;
-  if(overlap(player,{x:fb.x-8,y:fb.y-8,w:16,h:16}))killPlayer('被火球击中了！');
-  if(fb.life<=0||fb.x<state.camX-200||fb.x>state.camX+W+300||fb.y>H+80)lvl.fireballs.splice(i,1);
- }
+  // ================= X-4 城堡关 =================
+  if (isCastle) {
+    const pitCount = Math.min(14, 6 + diff);
+    let cursor = 0;
+    const segLen = Math.max(680, 900 - diff * 20);
+    const pitWidth = 110 + Math.min(60, diff * 8);
+    for (let i = 0; i < pitCount; i++) {
+      ground(cursor, segLen);
+      const x = cursor;
+      if (i % 2 === 0) pipe(x + 120, GY - 96, 40, 96, i % 3 === 0);
+      const sp = i % 3 === 0 ? 'shroom' : i % 3 === 1 ? 'none' : 'coin';
+      qbox(x + 230, GY - 128, sp);
+      if (i % 2 === 0) hiddenShroom(x + 270, GY - 128); else hiddenStar(x + 270, GY - 128);
+      if (i % 6 === 2) hidden1UP(x + 240, GY - 128);
+      hiddenSpike(x + 330, GY - 12);
+      if (i % 2 === 0) springTrap(x + 390, GY - 20);
+      enemy(x + 160, i % 4 === 0 ? 'crown' : 'walker');
+      if (diff >= 1) enemy(x + 470, 'robot');
+      flyer(x + 420, GY - 160);
+      whip(x + segLen * 0.55, GY - 210, hard ? 150 : 130, 0, hard ? 0.06 : 0.045, i % 2 === 0 ? 1 : -1);
+      if (diff >= 2 && i % 2 === 1) whip(x + segLen * 0.75, GY - 230, 130, Math.PI, 0.055, 1);
+      fireTrap(x + 300, GY - 36, i % 2 === 0 ? 1 : -1, hard ? 85 : 115);
+      cursor += segLen;
+      lavaPit(cursor, pitWidth, hard ? 95 : 135);
+      cursor += pitWidth;
+    }
+    ground(cursor, 1400);
+    const bx = cursor + 220, by = GY - 6;
+    lvl.bridge = { type:'bridge', x:bx, y:by, w:760, h:12, collapsed:false };
+    lvl.boss = { x:bx + 640, y:by - 30, w:20, h:28, facing:-1, alerted:false, swordOut:false, dead:false };
+    lvl.sword = { x:bx + 600, y:by - 14, w:32, h:14 };
+    whip(bx + 360, GY - 210, hard ? 150 : 130, 0, 0.05, 1);
+    fireTrap(bx + 520, GY - 36, -1, hard ? 85 : 110);
+    ground(cursor + 1700, 600);
+    lvl.endX = WORLD_W - 100; lvl.gateX = WORLD_W - 40;
+    addThreeCheckpoints(lvl.endX);
+    return lvl;
+  }
 
- for(const qb of lvl.qballs){
-  if(qb.hit)continue;
-  if(overlap(player,{x:qb.x-qb.r,y:qb.y-qb.r,w:qb.r*2,h:qb.r*2})){
-   qb.hit=true;showMsg('碰到？球！星星从天上掉下来！',70);
-   spawnStar(lvl,player.x-10,-30,0,true,2);
-   for(const fb of lvl.fallingBlocks)if(!fb.triggered&&Math.abs(fb.x-qb.x)<450)fb.triggered=true;
+  return lvl;
+}
+
+function getCols(lvl) {
+  const arr = lvl.solids.slice();
+  for (const hb of lvl.hiddenBlocks) if (hb.revealed) arr.push(hb);
+  for (const ft of lvl.fallingTiles) if (!ft.fallen) arr.push(ft);
+  for (const bt of lvl.breakTiles) if (!bt.broken) arr.push(bt);
+  for (const p of lvl.pipes) arr.push(p);
+  if (lvl.bridge && !lvl.bridge.collapsed) arr.push(lvl.bridge);
+  return arr;
+}
+
+function moveEntity(e, cols, bounce = true) {
+  e.x += e.vx;
+  for (const c of cols) {
+    if (overlap(e, c)) {
+      if (e.vx > 0) e.x = c.x - e.w; else if (e.vx < 0) e.x = c.x + c.w;
+      if (bounce) e.vx *= -1; else e.vx = 0;
+    }
   }
- }
- for(const fb of lvl.fallingBlocks){
-  if(!fb.triggered||fb.fallen)continue;
-  fb.vy+=0.45;fb.y+=fb.vy;
-  if(overlap(player,fb))killPlayer('被掉落的转块砸中了！');
-  if(fb.y>H+90)fb.fallen=true;
- }
- for(let i=lvl.stars.length-1;i>=0;i--){
-  const st=lvl.stars[i];if(st.fallen)continue;
-  if(!st.fromSky){
-   st.x+=st.vx;
-   for(const c of cols){if(overlap(st,c)){st.x-=st.vx;st.vx*=-1;break}}
-   st.y=st.baseY+Math.sin(state.frame*0.05+st.x*0.01)*16;
-   let support=false,cx=st.x+10;
-   for(const c of cols){if(cx>=c.x&&cx<=c.x+c.w&&c.y>=st.y+st.h-4&&c.y<GY+60){support=true;break}}
-   if(!support){st.fromSky=true;st.vy=1;st.y+=st.h;st.bouncing=false}
-   if(overlap(player,st)){killPlayer('被星星砸中了！');lvl.stars.splice(i,1);continue}
-  }else{
-   st.vy+=GRAV_DOWN*0.85;st.y+=st.vy;st.x+=st.vx||0;
-   for(const c of cols){if(overlap(st,c)&&st.vy>0){st.y=c.y-st.h;st.vy=-7.2;st.bouncing=true}}
-   if(overlap(player,st)){killPlayer('被弹跳的星星砸中了！');lvl.stars.splice(i,1);continue}
-   if(st.y>H+90)lvl.stars.splice(i,1);
+  const g = e.vy < 0 ? GRAV_UP : GRAV_DOWN;
+  e.vy += g; if (e.vy > MAX_FALL) e.vy = MAX_FALL;
+  e.y += e.vy; e.onGround = false;
+  for (const c of cols) {
+    if (overlap(e, c)) {
+      if (e.vy > 0) { e.y = c.y - e.h; e.vy = 0; e.onGround = true; }
+      else if (e.vy < 0) { e.y = c.y + c.h; e.vy = 0; }
+    }
   }
- }
- if(lvl.isCastleBoss&&lvl.bridge&&!lvl.bridge.collapsed&&lvl.boss&&!lvl.boss.dead){
-  const b=lvl.boss;
-  if(!b.alerted&&player.x+player.w>=lvl.bridge.x+220){b.alerted=true;b.swordOut=true;showMsg('白猫拔剑了！踩到剑桥会塌！',85)}
-  if(b.swordOut&&overlap(player,lvl.sword)){lvl.bridge.collapsed=true;showMsg('桥塌了！',80);addParts(lvl.sword.x+16,lvl.sword.y,'#b45309',18)}
-  if(overlap(player,b))killPlayer('被白猫击中了！');
- }
- if(player.x+player.w>=lvl.endX){state.score+=500;updateHUD();nextLevel();return}
- if(player.y>H+90){
-  if(lvl.isCastleBoss&&lvl.bridge&&lvl.bridge.collapsed&&player.y>H+20){enterXmas();return}
-  killPlayer('掉坑了！');
- }
- const target=Math.max(0,Math.min(WORLD_W-W,player.x-W*.36+player.vx*14));
- state.camX+=(target-state.camX)*0.10;
- for(let i=state.particles.length-1;i>=0;i--){
-  const p=state.particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=0.16;p.life--;
-  if(p.life<=0)state.particles.splice(i,1);
- }
+}
+
+function hitQuestion(q, lvl) {
+  q.hit = true; q.bump = 8;
+  if (q.spawn === 'none') { showMsg('什么也没有...', 40); addParts(q.x+16, q.y+16, '#9ca3af', 4); return; }
+  state.score += 100; addParts(q.x+16, q.y, '#fde047', 8);
+  if (q.spawn === 'shroom') { spawnShroom(lvl, q.x+3, q.y-30, 1); showMsg('顶出毒蘑菇！', 45); }
+  else if (q.spawn === 'star') { spawnStar(lvl, q.x+6, q.y-40, 0, true, -4); showMsg('顶出星星！', 45); }
+  else if (q.spawn === 'qball') { spawnQBall(lvl, q.x+16, q.y-40); showMsg('顶出？球！', 45); }
+  else { state.score += 100; showMsg('金币 +100', 35); }
+}
+function saveCheckpoint(x) {
+  state.lvl.checkpointX = Math.max(state.lvl.checkpointX || 0, x);
+  try { localStorage.setItem(CP_KEY, JSON.stringify({ level: state.levelIdx, x: state.lvl.checkpointX })); } catch (e) {}
+  showMsg('✓ 存档旗已记录！', 80);
+}
+function loadCheckpoint(idx) {
+  try {
+    const v = JSON.parse(localStorage.getItem(CP_KEY));
+    if (v && v.level === idx && v.x > 0 && v.x < WORLD_W - 1500) return v.x;
+  } catch (e) {}
+  return 20;
+}
+function clearPlayerState() {
+  player.vx = 0; player.vy = 0; player.dead = false; player.deadTimer = 0; player.invuln = 0;
+  player.facing = 1; player.jumping = false; player.jumpHolding = false; player.jumpTime = 0;
+  player.onGround = false; player.coyote = 0; player.jumpBuf = 0;
+  player.visSX = 1; player.visSY = 1; player.landSquash = 0;
+  player.springFly = false; player.thrown = false; player.thrownTimer = 0; player.grabbedBy = null;
+}
+function resetGame(idx = 0, useSave = false) {
+  state.levelIdx = idx; state.score = 0; state.lives = 5;
+  state.mode = 'ground'; state.xmas = null; state.clearAnim = null;
+  state.lvl = buildMap(idx);
+  const cp = useSave ? loadCheckpoint(idx) : 20;
+  state.lvl.checkpointX = cp;
+  clearPlayerState();
+  player.x = cp; player.y = GY - 70;
+  state.camX = Math.max(0, cp - W * .35);
+  state.particles = []; state.msg = ''; state.msgTimer = 0;
+  state.running = true;
+  updateHUD();
+}
+function nextLevel() {
+  if (state.levelIdx < ALL_NAMES.length - 1) {
+    state.levelIdx++;
+    state.lvl = buildMap(state.levelIdx);
+    state.mode = 'ground'; state.xmas = null; state.clearAnim = null;
+    clearPlayerState();
+    player.x = 20; player.y = GY - 70;
+    state.camX = 0; state.particles = []; state.msg = ''; state.msgTimer = 0;
+    state.running = true;
+    updateHUD();
+  } else {
+    state.running = false;
+    showOverlay('🏆 恭喜通关全部32关！', '最终得分: ' + state.score, '重新开始', () => {
+      overlay.classList.add('hidden'); resetGame(0, false);
+    });
+  }
+}
+function enterXmas() { state.mode = 'xmas'; state.xmas = { t:0 }; state.camX = 0; state.msg = ''; state.msgTimer = 0; player.dead = false; updateHUD(); }
+function killPlayer(reason = '') {
+  if (player.dead || player.invuln > 0) return;
+  player.dead = true; player.vy = -7.5; player.vx = 0; player.deadTimer = 55;
+  player.springFly = false; player.thrown = false; player.grabbedBy = null;
+  if (reason) showMsg(reason, 55);
+  addParts(player.x+9, player.y+13, '#ef4444', 12);
+}
+function killBySpringTrap() {
+  if (player.dead || player.invuln > 0) return;
+  player.dead = true; player.springFly = true; player.vy = -20.5; player.vx = 0; player.deadTimer = 95;
+  showMsg('踩到弹簧被弹飞上天了！', 80);
+  addParts(player.x+9, player.y+13, '#f97316', 16);
+}
+function respawnFreshMap() {
+  const cp = state.lvl ? state.lvl.checkpointX : 20;
+  state.lvl = buildMap(state.levelIdx);
+  state.lvl.checkpointX = cp;
+  state.particles = []; state.msg = ''; state.msgTimer = 0;
+  clearPlayerState();
+  player.x = cp; player.y = GY - 70;
+  state.camX = Math.max(0, cp - W * .35);
+}
+function startClearAnim() {
+  if (state.clearAnim) return;
+  const flagObj = state.lvl.flags.find(f => !f.checkpoint && f.active) || state.lvl.flags[state.lvl.flags.length - 1];
+  const fx = flagObj ? flagObj.x : player.x;
+  state.clearAnim = { t:0, phase:'lower', flagY:GY-80, flagX:fx, gateX:state.lvl.gateX || fx+220, enterT:0 };
+  state.score += 500; updateHUD();
+  showMsg('关卡完成！降旗进城...', 100);
+}
+
+// ================= 输入 =================
+const keys = { left:false, right:false, jump:false, down:false };
+window.addEventListener('keydown', e => {
+  if (['ArrowLeft','KeyA'].includes(e.code)) keys.left = true;
+  if (['ArrowRight','KeyD'].includes(e.code)) keys.right = true;
+  if (['ArrowDown','KeyS'].includes(e.code)) { keys.down = true; e.preventDefault(); }
+  if (['ArrowUp','KeyW','Space'].includes(e.code)) { keys.jump = true; e.preventDefault(); }
+});
+window.addEventListener('keyup', e => {
+  if (['ArrowLeft','KeyA'].includes(e.code)) keys.left = false;
+  if (['ArrowRight','KeyD'].includes(e.code)) keys.right = false;
+  if (['ArrowDown','KeyS'].includes(e.code)) keys.down = false;
+  if (['ArrowUp','KeyW','Space'].includes(e.code)) keys.jump = false;
+});
+window.addEventListener('blur', () => { keys.left = false; keys.right = false; keys.jump = false; keys.down = false; });
+document.querySelectorAll('.tb').forEach(btn => {
+  const k = btn.dataset.key;
+  const on = e => { e.preventDefault(); keys[k] = true; };
+  const off = e => { e.preventDefault(); keys[k] = false; };
+  btn.addEventListener('touchstart', on); btn.addEventListener('touchend', off);
+  btn.addEventListener('mousedown', on); btn.addEventListener('mouseup', off);
+});
+
+// ================= 主更新 =================
+function update() {
+  if (!state.running) return;
+  if (state.clearAnim) {
+    const ca = state.clearAnim; ca.t++;
+    if (ca.phase === 'lower') {
+      ca.flagY = Math.min(GY - 20, ca.flagY + 1.6);
+      if (ca.flagY >= GY - 22) ca.phase = 'walk';
+    } else if (ca.phase === 'walk') {
+      player.facing = 1; player.vx = 3.0; player.x += player.vx; player.walkT += 0.3;
+      if (player.x >= ca.gateX - 10) { ca.phase = 'enter'; ca.enterT = 0; }
+    } else if (ca.phase === 'enter') {
+      ca.enterT++; player.x += 1.6;
+      if (ca.enterT > 38) { nextLevel(); return; }
+    }
+    state.frame++;
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.16; p.life--;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+    return;
+  }
+
+  if (state.mode === 'xmas') {
+    state.xmas.t++;
+    if (state.xmas.t >= 170) nextLevel();
+    return;
+  }
+
+  if (player.dead) {
+    if (player.springFly) {
+      player.y += player.vy; player.vy += 0.35; player.deadTimer--;
+      if (player.deadTimer <= 0 || player.y < -260) { player.springFly = false; player.deadTimer = 1; }
+      return;
+    }
+    player.vy += GRAV_DOWN; player.y += player.vy; player.deadTimer--;
+    if (player.deadTimer <= 0) {
+      state.lives--; updateHUD();
+      if (state.lives <= 0) {
+        state.running = false;
+        showOverlay('💀 游戏结束', '在 ' + ALL_NAMES[state.levelIdx] + ' 耗尽了生命。得分: ' + state.score, '重新开始', () => {
+          overlay.classList.add('hidden'); resetGame(state.levelIdx, false);
+        });
+      } else respawnFreshMap();
+    }
+    return;
+  }
+
+  state.frame++;
+  if (state.msgTimer > 0) state.msgTimer--;
+  const lvl = state.lvl, cols = getCols(lvl);
+
+  if (player.grabbedBy) {
+    const rb = player.grabbedBy;
+    if (!rb.alive || rb.grabbing <= 0) {
+      player.grabbedBy = null; player.thrown = true; player.thrownTimer = 0;
+      const dir = player.x < rb.x ? -1 : 1;
+      player.vx = dir * 9.2; player.vy = -10.5;
+      showMsg('被机器人扔飞了！', 60); addParts(player.x+9, player.y+13, '#94a3b8', 12);
+    } else {
+      rb.grabbing--; player.x = rb.x + (rb.x < player.x ? 26 : -26); player.y = rb.y - 18;
+      player.vx = 0; player.vy = 0; return;
+    }
+  }
+  if (player.thrown) {
+    player.thrownTimer++; player.vy += GRAV_UP; player.x += player.vx; player.y += player.vy;
+    for (const c of cols) { if (overlap(player, c)) { killPlayer('被机器人扔出去撞死了！'); return; } }
+    if (player.y > H + 60 || player.thrownTimer > 110) { killPlayer('被机器人扔出去摔死了！'); return; }
+    const target = Math.max(0, Math.min(WORLD_W - W, player.x - W * .36));
+    state.camX += (target - state.camX) * 0.1; return;
+  }
+
+  // 入口/出口管道
+  if (lvl.entryPipe && !lvl.entryPipe.used && keys.down) {
+    const ep = lvl.entryPipe;
+    const dx = Math.abs((player.x + player.w / 2) - (ep.x + ep.w / 2));
+    if (dx < 90 && player.y + player.h >= ep.y - 30) {
+      lvl.entryPipe.used = true;
+      player.x = 820; player.y = GY - 80; player.vx = 0; player.vy = 0;
+      state.camX = Math.max(0, 820 - W * .35);
+      showMsg(lvl.isWaterTheme ? '按↓进入深蓝地下关！' : '按↓进入地下关卡！', 90);
+    }
+  }
+  if (lvl.exitPipe && !lvl.exitPipe.used && keys.down) {
+    const xp = lvl.exitPipe;
+    const dx = Math.abs((player.x + player.w / 2) - (xp.x + xp.w / 2));
+    if (dx < 90 && player.y + player.h >= xp.y - 30) {
+      lvl.exitPipe.used = true;
+      player.x = xp.x - 240; player.y = GY - 70; player.vx = 0; player.vy = 0;
+      state.camX = Math.max(0, player.x - W * .35);
+      showMsg('按↓从出口管道回到地面！去降旗！', 90);
+    }
+  }
+
+  const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  if (dir !== 0) { player.vx = dir * MOVE_SPEED; player.facing = dir; player.walkT += 0.22; }
+  else { player.vx *= 0.74; if (Math.abs(player.vx) < 0.1) player.vx = 0; }
+
+  // 统一普通重力+大小跳
+  if (keys.jump) player.jumpBuf = 7; else if (player.jumpBuf > 0) player.jumpBuf--;
+  if (player.onGround) player.coyote = 7; else if (player.coyote > 0) player.coyote--;
+  if (player.jumpBuf > 0 && player.coyote > 0 && !player.jumping) {
+    player.jumping = true; player.jumpHolding = true; player.jumpTime = 0;
+    player.vy = JUMP_BASE; player.onGround = false; player.coyote = 0; player.jumpBuf = 0;
+  }
+  if (player.jumping && player.jumpHolding) {
+    if (keys.jump && player.jumpTime < JUMP_HOLD_MAX) { player.vy += JUMP_HOLD_ADD; player.jumpTime++; }
+    else player.jumpHolding = false;
+  }
+
+  player.x += player.vx;
+  if (player.x < 0) { player.x = 0; player.vx = 0; }
+  for (const c of cols) {
+    if (overlap(player, c)) {
+      if (player.vx > 0) player.x = c.x - player.w; else if (player.vx < 0) player.x = c.x + c.w;
+      player.vx = 0;
+    }
+  }
+  for (const sp of lvl.springs) {
+    const fromTop = player.vy > 0 && (player.y + player.h - player.vy) <= sp.y + 10;
+    if (!fromTop && overlap(player, sp)) {
+      if (player.x + player.w / 2 < sp.x + sp.w / 2) player.x = sp.x - player.w;
+      else player.x = sp.x + sp.w;
+      player.vx = 0;
+    }
+  }
+
+  const prevBottom = player.y + player.h;
+  const g = player.vy < 0 ? GRAV_UP : GRAV_DOWN;
+  player.vy += g; if (player.vy > MAX_FALL) player.vy = MAX_FALL;
+  const prevVy = player.vy; player.y += player.vy;
+  const wasAir = !player.onGround; player.onGround = false;
+  for (const c of cols) {
+    if (overlap(player, c)) {
+      if (player.vy > 0) {
+        player.y = c.y - player.h; player.vy = 0; player.onGround = true;
+        if (c.type === 'fallingTile' && !c.triggered) { c.triggered = true; c.vy = 1.2; showMsg('地板下陷！', 40); }
+        if (c.type === 'breakTile' && !c.broken) { c.broken = true; showMsg('黄条碎裂！', 40); addParts(c.x+16, c.y+16, '#facc15', 8); }
+      } else if (player.vy < 0) {
+        player.y = c.y + c.h; player.vy = 1;
+        if (c.type === 'question' && !c.hit) hitQuestion(c, lvl);
+      }
+    }
+  }
+  player.fallVy = prevVy;
+  if (player.onGround) {
+    if (wasAir && prevVy > 4) player.landSquash = Math.min(0.26, prevVy * 0.022);
+    player.jumping = false; player.jumpHolding = false; player.jumpTime = 0;
+  }
+
+  let tSY = 1, tSX = 1;
+  if (!player.onGround) {
+    if (player.vy < -2.5) { tSY = 1.12; tSX = 0.90; }
+    else if (player.vy > 4) { tSY = 1.07; tSX = 0.94; }
+  }
+  if (player.landSquash > 0.002) { tSY = 1 - player.landSquash; tSX = 1 + player.landSquash * 0.7; player.landSquash *= 0.84; }
+  player.visSY += (tSY - player.visSY) * 0.22;
+  player.visSX += (tSX - player.visSX) * 0.22;
+
+  for (const sp of lvl.springs) {
+    if (sp.anim > 0) sp.anim *= 0.88;
+    const topOverlap = player.x + player.w > sp.x && player.x < sp.x + sp.w;
+    if (topOverlap && player.vy > 0 && prevBottom <= sp.y + 8 && player.y + player.h >= sp.y) {
+      sp.anim = 14; killBySpringTrap(); return;
+    }
+  }
+
+  for (const s of lvl.solids) if (s.type === 'question' && s.bump > 0) s.bump *= 0.8;
+
+  for (const hb of lvl.hiddenBlocks) {
+    if (hb.cd > 0) hb.cd--;
+    if (!hb.revealed) {
+      if (player.vy < 0) {
+        const head = { x:player.x, y:player.y-4, w:player.w, h:6 };
+        if (overlap(head, hb)) {
+          hb.revealed = true; player.y = hb.y + hb.h; player.vy = 1;
+          if (hb.kind === 'shroom') showMsg('顶出无限毒蘑菇块！', 55);
+          else if (hb.kind === 'star') showMsg('顶出无限蹦星块！', 55);
+          else if (hb.kind === '1up') showMsg('顶出绿色奖命蘑菇！', 60);
+          else showMsg('顶出隐藏块！', 45);
+          addParts(hb.x+16, hb.y+16, '#fde047', 10);
+        }
+      }
+    } else {
+      if (hb.kind === 'shroom' && hb.cd <= 0) {
+        hb.cd = 85; spawnShroom(lvl, hb.x+3, hb.y-28, Math.random() < 0.5 ? -1 : 1);
+        addParts(hb.x+16, hb.y+8, '#a855f7', 6);
+      } else if (hb.kind === 'star' && hb.cd <= 0) {
+        hb.cd = 75; const vx = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.random() * 0.8);
+        spawnStar(lvl, hb.x+6, hb.y-24, vx, true, -8.8);
+        addParts(hb.x+16, hb.y+8, '#fde047', 6);
+      } else if (hb.kind === '1up' && hb.cd <= 0) {
+        hb.cd = 999999; spawn1UP(lvl, hb.x+4, hb.y-28, 1);
+      }
+    }
+  }
+
+  for (const hs of lvl.hiddenSpikes) {
+    if (!hs.revealed) {
+      if (overlap(player, { x:hs.x, y:hs.y-4, w:hs.w, h:hs.h+6 }) && player.vy >= 0) {
+        hs.revealed = true; showMsg('踩出隐藏刺！', 45);
+      }
+    }
+    if (hs.revealed && overlap(player, { x:hs.x, y:hs.y, w:hs.w, h:hs.h })) killPlayer('被隐藏刺扎到了！');
+  }
+  for (const sp of lvl.spikes) if (overlap(player, sp)) killPlayer('踩到尖刺了！');
+
+  for (const fl of lvl.flags) {
+    if (!fl.active || !fl.checkpoint) continue;
+    if (overlap(player, { x:fl.x-6, y:fl.y, w:24, h:fl.h })) {
+      fl.active = false; saveCheckpoint(fl.x + 40); addParts(fl.x, fl.y+30, '#22c55e', 12);
+    }
+  }
+
+  for (const up of lvl.oneUps) {
+    if (!up.active || up.fallen || up.got) continue;
+    moveEntity(up, cols, true);
+    if (up.y > H + 90) { up.fallen = true; continue; }
+    if (overlap(player, up)) {
+      up.got = true; state.lives++; updateHUD();
+      showMsg('★ 1UP! 生命 +1', 70); addParts(up.x+12, up.y+12, '#22c55e', 14);
+    }
+  }
+
+  for (const sh of lvl.shrooms) {
+    if (!sh.active || sh.fallen) continue;
+    moveEntity(sh, cols, true);
+    if (sh.y > H + 90) { sh.fallen = true; continue; }
+    if (overlap(player, sh)) killPlayer('碰到毒蘑菇了！');
+  }
+
+  for (const e of lvl.enemies) {
+    if (!e.alive) continue;
+    if (e.throwCd > 0) e.throwCd--;
+    if (e.type === 'robot') {
+      if (e.vx === 0) e.vx = -0.5;
+      moveEntity(e, cols, true);
+      if (Math.abs(e.vx) < 0.2) e.vx = 0.5;
+      if (e.y > H + 90) { e.alive = false; continue; }
+      const dx = (player.x + player.w / 2) - (e.x + e.w / 2);
+      const dy = (player.y + player.h / 2) - (e.y + e.h / 2);
+      if (e.throwCd === 0 && Math.abs(dx) < 36 && Math.abs(dy) < 42 && !player.thrown && !player.grabbedBy) {
+        e.grabbing = 16; e.throwCd = 140; player.grabbedBy = e;
+        showMsg('机器人抓住了主角！', 55); return;
+      }
+    } else {
+      if (e.type === 'turtle') {
+        if (e.state === 'walk') e.vx = -0.7;
+        else if (e.state === 'shell') { e.vx = 0; e.shellTimer++; if (e.shellTimer > 200) { e.state = 'walk'; e.shellTimer = 0; } }
+        else if (e.state === 'shell_move' && e.vx === 0) e.vx = 6.5;
+      } else if (e.vx === 0) e.vx = -0.8;
+      moveEntity(e, cols, true);
+      if (e.y > H + 90) { e.alive = false; continue; }
+    }
+    if (overlap(player, e)) {
+      const stomp = player.fallVy > 1 && player.y < e.y + 12;
+      if (stomp) {
+        if (e.type === 'spring' || e.type === 'crown') {
+          killPlayer(e.type === 'spring' ? '踩到弹簧团子，直接死掉！' : '踩到皇冠团子，直接死掉！'); return;
+        }
+        if (e.type === 'robot') {
+          e.grabbing = 16; e.throwCd = 140; player.grabbedBy = e;
+          showMsg('踩机器人也被抓起扔飞！', 55); return;
+        }
+        if (e.type === 'turtle') {
+          player.vy = -7.5; player.onGround = false; player.jumping = true; player.jumpHolding = false; player.jumpTime = 0;
+          if (e.state === 'walk') { e.state = 'shell'; e.shellTimer = 0; }
+          else if (e.state === 'shell') { e.state = 'shell_move'; e.vx = player.x < e.x ? 6.5 : -6.5; }
+        } else {
+          e.alive = false; player.vy = -7.5; player.onGround = false; player.jumping = true; player.jumpHolding = false; player.jumpTime = 0;
+          state.score += 200; addParts(e.x+12, e.y+12, '#22c55e', 8);
+        }
+      } else {
+        if (e.type === 'turtle' && e.state === 'shell') { e.state = 'shell_move'; e.vx = player.x < e.x ? 6.5 : -6.5; }
+        else killPlayer('被怪物碰到了！');
+      }
+    }
+  }
+
+  for (const f of lvl.flyers) {
+    if (!f.alive) continue;
+    f.x += f.vx; f.y = f.baseY + Math.sin(state.frame * 0.05 + f.phase) * 18;
+    for (const c of cols) { if (overlap(f, c)) { f.x -= f.vx; f.vx *= -1; break; } }
+    if (f.x < state.camX - 260) { f.x = state.camX + W + 180; f.vx = -Math.abs(f.vx); }
+    if (overlap(player, f)) {
+      const stomp = player.vy > 1 && (player.y + player.h - player.vy) <= f.y + 14;
+      if (stomp) {
+        f.alive = false; player.vy = -8.2; player.onGround = false; player.jumping = true; player.jumpHolding = false; player.jumpTime = 0;
+        state.score += 200; addParts(f.x+12, f.y+12, '#38bdf8', 10); showMsg('踩掉飞行团子！', 40);
+      } else killPlayer('被飞行团子撞到了！');
+    }
+  }
+
+  for (const f of lvl.fish) {
+    if (!f.alive) continue;
+    f.x += f.vx; f.y = f.baseY + Math.sin(state.frame * 0.06 + f.phase) * 40;
+    if (overlap(player, f)) killPlayer('被鱼咬到了！');
+  }
+  for (const j of lvl.jellies) {
+    if (!j.alive) continue;
+    const dx = (player.x + player.w / 2) - j.x;
+    const dy = (player.y + player.h / 2) - j.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const speed = 0.8 + diff * 0.06;
+    j.x += dx / dist * speed; j.y += dy / dist * speed * 0.7;
+    if (overlap(player, { x:j.x-14, y:j.y-18, w:28, h:36 })) killPlayer('被追踪水母电到了！');
+  }
+
+  for (const m of lvl.missiles) {
+    if (!m.active) {
+      if (player.x + player.w < m.x - 70) m.armed = true;
+      if (m.armed && player.x + player.w >= m.x - 32) {
+        m.armed = false; m.active = true;
+        if (m.dir === 'down') { m.y = -40; m.vy = 1.5; showMsg('天上导弹掉落！', 50); }
+        else { m.y = H + 40; m.vy = -2.4; showMsg('地面导弹升空！', 50); }
+      }
+    } else {
+      if (m.dir === 'down') { m.vy += 0.35; m.y += m.vy; if (m.y > H + 90) m.active = false; }
+      else { m.vy -= 0.18; m.y += m.vy; if (m.y < -90) m.active = false; }
+      if (overlap(player, m)) killPlayer('被导弹击中了！');
+    }
+  }
+
+  for (const lp of lvl.lavaPits) {
+    lp.timer--;
+    if (lp.timer <= 0) { lp.timer = lp.fireCd; lp.fireballs.push({ x:lp.x + lp.w/2, y:H+20, vx:0, vy:-4.8, phase:'up' }); }
+    for (let i = lp.fireballs.length - 1; i >= 0; i--) {
+      const fb = lp.fireballs[i];
+      if (fb.phase === 'up') { fb.y += fb.vy; if (fb.y < 20) { fb.phase = 'down'; fb.vy = 2.6; } }
+      else { fb.vy += 0.25; fb.y += fb.vy; if (fb.y > H + 40) lp.fireballs.splice(i, 1); }
+      if (overlap(player, { x:fb.x-10, y:fb.y-10, w:20, h:20 })) killPlayer('被岩浆火球击中了！');
+    }
+    if (player.x + player.w > lp.x && player.x < lp.x + lp.w && player.y + player.h > GY + 10) killPlayer('掉进岩浆里了！');
+  }
+
+  for (const p of lvl.pipes) {
+    if (!p.active || p.entry || p.exit) continue;
+    p.fireCd--;
+    if (p.fireCd <= 0) {
+      p.fireCd = lvl.isCastleBoss ? 80 : 110;
+      const dirs = lvl.isCastleBoss ? [[1,0],[-1,0],[0,-1]] : [[1,0],[0,-1],[-1,0],[0,1]];
+      const d = dirs[Math.floor(Math.random() * dirs.length)];
+      lvl.fireballs.push({ x:p.x + p.w/2, y:p.y, vx:d[0]*3.2, vy:d[1]*3.2, life:170, r:8 });
+    }
+  }
+  for (const ft of lvl.fireTraps) {
+    ft.timer--;
+    if (ft.timer <= 0) { ft.timer = ft.cd; lvl.fireballs.push({ x:ft.x+12, y:ft.y+12, vx:ft.dir*3.4, vy:-2.2, life:160, r:9 }); }
+  }
+
+  if (lvl.whips.length) {
+    for (const wp of lvl.whips) {
+      wp.angle += wp.speed * wp.dir;
+      const segs = 8, segLen = wp.len / segs;
+      for (let s = 1; s <= segs; s++) {
+        const px = wp.x + Math.cos(wp.angle) * segLen * s;
+        const py = wp.y + Math.sin(wp.angle) * segLen * s;
+        const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
+        if (Math.hypot(cx - px, cy - py) < 14) { killPlayer('被旋转鞭子抽中了！'); return; }
+      }
+    }
+  }
+
+  for (let i = lvl.fireballs.length - 1; i >= 0; i--) {
+    const fb = lvl.fireballs[i];
+    fb.x += fb.vx; fb.y += fb.vy; fb.vy += 0.06; fb.life--;
+    if (overlap(player, { x:fb.x-8, y:fb.y-8, w:16, h:16 })) killPlayer('被火球击中了！');
+    if (fb.life <= 0 || fb.x < state.camX - 200 || fb.x > state.camX + W + 300 || fb.y > H + 80) lvl.fireballs.splice(i, 1);
+  }
+
+  for (const qb of lvl.qballs) {
+    if (qb.hit) continue;
+    if (overlap(player, { x:qb.x-qb.r, y:qb.y-qb.r, w:qb.r*2, h:qb.r*2 })) {
+      qb.hit = true; showMsg('碰到？球！星星从天上掉下来！', 70);
+      spawnStar(lvl, player.x - 10, -30, 0, true, 2);
+      for (const fb of lvl.fallingBlocks) if (!fb.triggered && Math.abs(fb.x - qb.x) < 450) fb.triggered = true;
+    }
+  }
+  for (const fb of lvl.fallingBlocks) {
+    if (!fb.triggered || fb.fallen) continue;
+    fb.vy += 0.45; fb.y += fb.vy;
+    if (overlap(player, fb)) killPlayer('被掉落的转块砸中了！');
+    if (fb.y > H + 90) fb.fallen = true;
+  }
+  for (let i = lvl.stars.length - 1; i >= 0; i--) {
+    const st = lvl.stars[i]; if (st.fallen) continue;
+    if (!st.fromSky) {
+      st.x += st.vx;
+      for (const c of cols) { if (overlap(st, c)) { st.x -= st.vx; st.vx *= -1; break; } }
+      st.y = st.baseY + Math.sin(state.frame * 0.05 + st.x * 0.01) * 16;
+      let support = false, cx = st.x + 10;
+      for (const c of cols) { if (cx >= c.x && cx <= c.x + c.w && c.y >= st.y + st.h - 4 && c.y < GY + 60) { support = true; break; } }
+      if (!support) { st.fromSky = true; st.vy = 1; st.y += st.h; st.bouncing = false; }
+      if (overlap(player, st)) { killPlayer('被星星砸中了！'); lvl.stars.splice(i, 1); continue; }
+    } else {
+      st.vy += GRAV_DOWN * 0.85; st.y += st.vy; st.x += st.vx || 0;
+      for (const c of cols) { if (overlap(st, c) && st.vy > 0) { st.y = c.y - st.h; st.vy = -7.2; st.bouncing = true; } }
+      if (overlap(player, st)) { killPlayer('被弹跳的星星砸中了！'); lvl.stars.splice(i, 1); continue; }
+      if (st.y > H + 90) lvl.stars.splice(i, 1);
+    }
+  }
+
+  if (lvl.isCastleBoss && lvl.bridge && !lvl.bridge.collapsed && lvl.boss && !lvl.boss.dead) {
+    const b = lvl.boss;
+    if (!b.alerted && player.x + player.w >= lvl.bridge.x + 220) {
+      b.alerted = true; b.swordOut = true; showMsg('白猫拔剑了！踩到剑桥会塌！', 85);
+    }
+    if (b.swordOut && overlap(player, lvl.sword)) {
+      lvl.bridge.collapsed = true; showMsg('桥塌了！', 80); addParts(lvl.sword.x+16, lvl.sword.y, '#b45309', 18);
+    }
+    if (overlap(player, b)) killPlayer('被白猫击中了！');
+  }
+
+  if (player.x + player.w >= lvl.endX) { startClearAnim(); return; }
+  if (player.y > H + 90) {
+    if (lvl.isCastleBoss && lvl.bridge && lvl.bridge.collapsed && player.y > H + 20) { enterXmas(); return; }
+    killPlayer('掉坑了！');
+  }
+
+  const target = Math.max(0, Math.min(WORLD_W - W, player.x - W * .36 + player.vx * 14));
+  state.camX += (target - state.camX) * 0.10;
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const p = state.particles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.16; p.life--;
+    if (p.life <= 0) state.particles.splice(i, 1);
+  }
 }
 
 // ================= 绘制 =================
-function drawQuestion(x,y,hit,spawn,bump=0){
- const by=y-(bump||0);
- ctx.fillStyle=hit?'#8b7d5b':'#e6c84f';ctx.fillRect(x,by,TILE,TILE);
- ctx.fillStyle='#221a0f';ctx.fillRect(x+3,by+3,4,4);ctx.fillRect(x+TILE-7,by+3,4,4);
- ctx.fillRect(x+3,by+TILE-7,4,4);ctx.fillRect(x+TILE-7,by+TILE-7,4,4);
- ctx.strokeStyle='#2b210f';ctx.lineWidth=2;ctx.strokeRect(x+1,by+1,TILE-2,TILE-2);
- if(!hit){
-  ctx.fillStyle='#1b1408';ctx.font='bold 21px monospace';ctx.textAlign='center';
-  ctx.fillText('?',x+TILE/2,by+24);ctx.textAlign='left';
- }
+function drawQuestion(x, y, hit, spawn, bump = 0) {
+  const by = y - (bump || 0);
+  ctx.fillStyle = hit ? '#8b7d5b' : '#e6c84f'; ctx.fillRect(x, by, TILE, TILE);
+  ctx.fillStyle = '#221a0f';
+  ctx.fillRect(x+3, by+3, 4, 4); ctx.fillRect(x+TILE-7, by+3, 4, 4);
+  ctx.fillRect(x+3, by+TILE-7, 4, 4); ctx.fillRect(x+TILE-7, by+TILE-7, 4, 4);
+  ctx.strokeStyle = '#2b210f'; ctx.lineWidth = 2;
+  ctx.strokeRect(x+1, by+1, TILE-2, TILE-2);
+  if (!hit) {
+    ctx.fillStyle = '#1b1408'; ctx.font = 'bold 21px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('?', x + TILE/2, by + 24); ctx.textAlign = 'left';
+  }
 }
-function drawHiddenBlock(hb){
- if(!hb.revealed)return;
- drawQuestion(hb.x,hb.y,true,'none',0);
- if(hb.kind==='shroom'){ctx.fillStyle='#a855f7';ctx.beginPath();ctx.arc(hb.x+16,hb.y-8,6,Math.PI,0);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(hb.x+13,hb.y-11,2,2)}
- else if(hb.kind==='star'){ctx.fillStyle='#fde047';ctx.beginPath();ctx.arc(hb.x+16,hb.y-8,5,0,Math.PI*2);ctx.fill()}
+function drawHiddenBlock(hb) {
+  if (!hb.revealed) return;
+  drawQuestion(hb.x, hb.y, true, 'none', 0);
+  if (hb.kind === 'shroom') {
+    ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(hb.x+16, hb.y-8, 6, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(hb.x+13, hb.y-11, 2, 2);
+  } else if (hb.kind === 'star') {
+    ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(hb.x+16, hb.y-8, 5, 0, Math.PI * 2); ctx.fill();
+  } else if (hb.kind === '1up') {
+    ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(hb.x+16, hb.y-8, 7, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(hb.x+13, hb.y-11, 3, 3);
+  }
 }
-function drawBrick(x,y,w,h){
- ctx.fillStyle='#b57237';ctx.fillRect(x,y,w,h);
- ctx.strokeStyle='#4a2810';ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
- for(let yy=y;yy<y+h;yy+=32){ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x+w,yy);ctx.stroke()}
- for(let xx=x;xx<x+w;xx+=32){ctx.beginPath();ctx.moveTo(xx,y);ctx.lineTo(xx,y+h);ctx.stroke()}
+function drawBrick(x, y, w, h) {
+  ctx.fillStyle = '#b57237'; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = '#4a2810'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+  for (let yy = y; yy < y + h; yy += 32) { ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + w, yy); ctx.stroke(); }
+  for (let xx = x; xx < x + w; xx += 32) { ctx.beginPath(); ctx.moveTo(xx, y); ctx.lineTo(xx, y + h); ctx.stroke(); }
 }
-function drawPipe(p){
- ctx.fillStyle='#28b828';ctx.fillRect(p.x,p.y,p.w,p.h);
- ctx.fillStyle='#62e62e';ctx.fillRect(p.x+4,p.y,6,p.h);
- ctx.strokeStyle='#0c4a0c';ctx.lineWidth=2;ctx.strokeRect(p.x,p.y,p.w,p.h);
- ctx.fillStyle='#28b828';ctx.fillRect(p.x-4,p.y,p.w+8,16);ctx.strokeRect(p.x-4,p.y,p.w+8,16);
- if(p.entry||p.exit){
-  ctx.fillStyle='#fff';ctx.font='bold 16px monospace';ctx.textAlign='center';
-  ctx.fillText('↓',p.x+p.w/2,p.y-10);ctx.textAlign='left';
- }
+function drawPipe(p) {
+  ctx.fillStyle = '#28b828'; ctx.fillRect(p.x, p.y, p.w, p.h);
+  ctx.fillStyle = '#62e62e'; ctx.fillRect(p.x+4, p.y, 6, p.h);
+  ctx.strokeStyle = '#0c4a0c'; ctx.lineWidth = 2; ctx.strokeRect(p.x, p.y, p.w, p.h);
+  ctx.fillStyle = '#28b828'; ctx.fillRect(p.x-4, p.y, p.w+8, 16); ctx.strokeRect(p.x-4, p.y, p.w+8, 16);
+  if (p.entry || p.exit) {
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('↓', p.x + p.w/2, p.y - 10); ctx.textAlign = 'left';
+  }
 }
-function drawSpikes(x,y,w,h){
- ctx.fillStyle='#e2e8f0';ctx.strokeStyle='#111';ctx.lineWidth=1.5;
- const n=Math.max(1,Math.floor(w/9)),sw=w/n;
- for(let i=0;i<n;i++){
-  ctx.beginPath();ctx.moveTo(x+i*sw,y+h);ctx.lineTo(x+(i+0.5)*sw,y);ctx.lineTo(x+(i+1)*sw,y+h);
-  ctx.closePath();ctx.fill();ctx.stroke();
- }
+function drawSpikes(x, y, w, h) {
+  ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5;
+  const n = Math.max(1, Math.floor(w / 9)), sw = w / n;
+  for (let i = 0; i < n; i++) {
+    ctx.beginPath(); ctx.moveTo(x+i*sw, y+h); ctx.lineTo(x+(i+0.5)*sw, y); ctx.lineTo(x+(i+1)*sw, y+h);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
 }
-function drawSpringTrap(sp){
- const squish=sp.anim>0?Math.max(0.28,1-sp.anim*0.045):1;
- const baseH=6,topH=6,springMax=10,curSpring=springMax*squish;
- ctx.fillStyle='#b91c1c';ctx.fillRect(sp.x,sp.y+sp.h-baseH,sp.w,baseH);
- ctx.fillStyle='#ef4444';ctx.fillRect(sp.x+2,sp.y+sp.h-baseH+1,sp.w-4,2);
- ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.strokeRect(sp.x,sp.y+sp.h-baseH,sp.w,baseH);
- const cx=sp.x+sp.w/2,bottomY=sp.y+sp.h-baseH,topY=bottomY-curSpring;
- ctx.strokeStyle='#111';ctx.lineWidth=4;
- for(let i=0;i<3;i++){
-  const y0=bottomY-(curSpring/3)*(i+0.15),y1=bottomY-(curSpring/3)*(i+0.85);
-  ctx.beginPath();ctx.moveTo(cx-9,y0);ctx.lineTo(cx+9,y1);ctx.moveTo(cx+9,y0);ctx.lineTo(cx-9,y1);ctx.stroke();
- }
- ctx.strokeStyle='#cbd5e1';ctx.lineWidth=2;
- for(let i=0;i<3;i++){
-  const y0=bottomY-(curSpring/3)*(i+0.15),y1=bottomY-(curSpring/3)*(i+0.85);
-  ctx.beginPath();ctx.moveTo(cx-9,y0);ctx.lineTo(cx+9,y1);ctx.moveTo(cx+9,y0);ctx.lineTo(cx-9,y1);ctx.stroke();
- }
- ctx.fillStyle='#facc15';ctx.fillRect(sp.x-2,topY-topH,sp.w+4,topH);
- ctx.fillStyle='#fef08a';ctx.fillRect(sp.x,topY-topH+1,sp.w-4,2);
- ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.strokeRect(sp.x-2,topY-topH,sp.w+4,topH);
+function drawSpringTrap(sp) {
+  const squish = sp.anim > 0 ? Math.max(0.28, 1 - sp.anim * 0.045) : 1;
+  const baseH = 6, topH = 6, springMax = 10, curSpring = springMax * squish;
+  ctx.fillStyle = '#b91c1c'; ctx.fillRect(sp.x, sp.y + sp.h - baseH, sp.w, baseH);
+  ctx.fillStyle = '#ef4444'; ctx.fillRect(sp.x+2, sp.y + sp.h - baseH + 1, sp.w-4, 2);
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(sp.x, sp.y + sp.h - baseH, sp.w, baseH);
+  const cx = sp.x + sp.w / 2, bottomY = sp.y + sp.h - baseH, topY = bottomY - curSpring;
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 4;
+  for (let i = 0; i < 3; i++) {
+    const y0 = bottomY - (curSpring/3)*(i+0.15), y1 = bottomY - (curSpring/3)*(i+0.85);
+    ctx.beginPath(); ctx.moveTo(cx-9, y0); ctx.lineTo(cx+9, y1); ctx.moveTo(cx+9, y0); ctx.lineTo(cx-9, y1); ctx.stroke();
+  }
+  ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++) {
+    const y0 = bottomY - (curSpring/3)*(i+0.15), y1 = bottomY - (curSpring/3)*(i+0.85);
+    ctx.beginPath(); ctx.moveTo(cx-9, y0); ctx.lineTo(cx+9, y1); ctx.moveTo(cx+9, y0); ctx.lineTo(cx-9, y1); ctx.stroke();
+  }
+  ctx.fillStyle = '#facc15'; ctx.fillRect(sp.x-2, topY-topH, sp.w+4, topH);
+  ctx.fillStyle = '#fef08a'; ctx.fillRect(sp.x, topY-topH+1, sp.w-4, 2);
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(sp.x-2, topY-topH, sp.w+4, topH);
 }
-function drawRobot(e){
- const bob=Math.sin(state.frame*0.15)*1.5,x=e.x,y=e.y+bob;
- ctx.fillStyle='#94a3b8';ctx.fillRect(x+2,y+10,20,16);
- ctx.fillStyle='#64748b';ctx.fillRect(x+4,y+20,16,6);
- ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.strokeRect(x+2,y+10,20,16);
- ctx.fillStyle='#cbd5e1';ctx.fillRect(x+4,y,16,12);
- ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.strokeRect(x+4,y,16,12);
- ctx.fillStyle='#ef4444';ctx.fillRect(x+11,y-6,2,6);ctx.beginPath();ctx.arc(x+12,y-7,3,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#0ea5e9';ctx.fillRect(x+6,y+4,4,4);ctx.fillRect(x+14,y+4,4,4);
- const armDir=e.vx<0?-1:1,reach=e.grabbing>0?14:4;
- ctx.fillStyle='#f59e0b';ctx.fillRect(armDir<0?x-reach:x+22,y+13,reach,4);
- ctx.strokeStyle='#111';ctx.lineWidth=1.5;ctx.strokeRect(armDir<0?x-reach:x+22,y+13,reach,4);
- ctx.fillStyle='#334155';ctx.fillRect(x+5,y+26,5,5);ctx.fillRect(x+14,y+26,5,5);
+function drawRobot(e) {
+  const bob = Math.sin(state.frame * 0.15) * 1.5, x = e.x, y = e.y + bob;
+  ctx.fillStyle = '#94a3b8'; ctx.fillRect(x+2, y+10, 20, 16);
+  ctx.fillStyle = '#64748b'; ctx.fillRect(x+4, y+20, 16, 6);
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(x+2, y+10, 20, 16);
+  ctx.fillStyle = '#cbd5e1'; ctx.fillRect(x+4, y, 16, 12);
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(x+4, y, 16, 12);
+  ctx.fillStyle = '#ef4444'; ctx.fillRect(x+11, y-6, 2, 6);
+  ctx.beginPath(); ctx.arc(x+12, y-7, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#0ea5e9'; ctx.fillRect(x+6, y+4, 4, 4); ctx.fillRect(x+14, y+4, 4, 4);
+  const armDir = e.vx < 0 ? -1 : 1, reach = e.grabbing > 0 ? 14 : 4;
+  ctx.fillStyle = '#f59e0b'; ctx.fillRect(armDir < 0 ? x-reach : x+22, y+13, reach, 4);
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5; ctx.strokeRect(armDir < 0 ? x-reach : x+22, y+13, reach, 4);
+  ctx.fillStyle = '#334155'; ctx.fillRect(x+5, y+26, 5, 5); ctx.fillRect(x+14, y+26, 5, 5);
 }
-function drawWhip(wp){
- const ang=wp.angle,segs=8,segLen=wp.len/segs;
- ctx.fillStyle='#78350f';ctx.beginPath();ctx.arc(wp.x,wp.y,7,0,Math.PI*2);ctx.fill();
- ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.stroke();
- ctx.beginPath();ctx.moveTo(wp.x,wp.y);
- for(let s=1;s<=segs;s++)ctx.lineTo(wp.x+Math.cos(ang)*segLen*s,wp.y+Math.sin(ang)*segLen*s);
- ctx.strokeStyle='#111';ctx.lineWidth=5;ctx.stroke();
- ctx.strokeStyle='#e2e8f0';ctx.lineWidth=2;ctx.stroke();
+function drawWhip(wp) {
+  const ang = wp.angle, segs = 8, segLen = wp.len / segs;
+  ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.arc(wp.x, wp.y, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(wp.x, wp.y);
+  for (let s = 1; s <= segs; s++) ctx.lineTo(wp.x + Math.cos(ang)*segLen*s, wp.y + Math.sin(ang)*segLen*s);
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 5; ctx.stroke();
+  ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.stroke();
 }
-function drawFireTrap(ft){
- ctx.fillStyle='#334155';ctx.fillRect(ft.x,ft.y+8,ft.w,ft.h-8);
- ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.strokeRect(ft.x,ft.y+8,ft.w,ft.h-8);
- const fl=Math.sin(state.frame*0.4)*3;
- ctx.fillStyle='#f97316';ctx.beginPath();ctx.arc(ft.x+12,ft.y+6+fl*0.3,8,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#fef08a';ctx.beginPath();ctx.arc(ft.x+12,ft.y+6+fl*0.3,4,0,Math.PI*2);ctx.fill();
+function drawFireTrap(ft) {
+  ctx.fillStyle = '#334155'; ctx.fillRect(ft.x, ft.y+8, ft.w, ft.h-8);
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(ft.x, ft.y+8, ft.w, ft.h-8);
+  const fl = Math.sin(state.frame * 0.4) * 3;
+  ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(ft.x+12, ft.y+6+fl*0.3, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(ft.x+12, ft.y+6+fl*0.3, 4, 0, Math.PI * 2); ctx.fill();
 }
-function drawPlayerSprite(){
- if(player.dead&&player.deadTimer<=0)return;
- if(player.invuln>0&&Math.floor(state.frame/4)%2===0)return;
- let sp=player.facing>0?CAT.idleR:CAT.idleL;
- if(!player.onGround)sp=player.facing>0?CAT.idleR:CAT.idleL;
- else if(Math.abs(player.vx)>0.5){
-  const f=Math.floor(player.walkT)%2;
-  sp=player.facing>0?(f?CAT.w1R:CAT.w2R):(f?CAT.w1L:CAT.w2L);
- }
- const bob=(player.onGround&&Math.abs(player.vx)>0.5)?Math.sin(player.walkT*1.5)*1.5:0;
- const dx=player.x+player.w/2-sp.width/2;
- const dy=player.y+player.h-sp.height+bob;
- ctx.save();ctx.translate(dx+sp.width/2,dy+sp.height);
- if(player.springFly||player.thrown)ctx.rotate(state.frame*0.22);
- ctx.scale(player.visSX,player.visSY);
- ctx.drawImage(sp,-sp.width/2,-sp.height);
- ctx.restore();
-}
-function renderXmas(){
- ctx.fillStyle='#0f172a';ctx.fillRect(0,0,W,H);
- ctx.strokeStyle='#1e293b';ctx.lineWidth=1;
- for(let y=0;y<H;y+=32)for(let x=0;x<W;x+=64)ctx.strokeRect(x+((y/32)%2?32:0),y,64,32);
- ctx.fillStyle='#475569';ctx.fillRect(120,380,560,22);
- const tx=520,ty=110;
- ctx.fillStyle='#78350f';ctx.fillRect(tx-10,ty+160,20,40);
- for(let i=0;i<3;i++){
-  const top=ty+i*50,half=45+i*28;
-  ctx.fillStyle='#15803d';ctx.beginPath();ctx.moveTo(tx,top);ctx.lineTo(tx-half,top+72);ctx.lineTo(tx+half,top+72);ctx.closePath();ctx.fill();
-  ctx.strokeStyle='#052e16';ctx.lineWidth=2;ctx.stroke();
- }
- ctx.fillStyle='#fde047';ctx.beginPath();ctx.arc(tx,ty-6,10,0,Math.PI*2);ctx.fill();ctx.stroke();
- const lights=[[-25,ty+45,'#ef4444'],[20,ty+55,'#3b82f6'],[-40,ty+95,'#facc15'],[10,ty+105,'#ef4444'],[35,ty+98,'#22c55e'],[-55,ty+140,'#f472b6'],[0,ty+145,'#facc15'],[48,ty+142,'#38bdf8']];
- for(const [ox,oy,col] of lights){ctx.fillStyle=col;ctx.beginPath();ctx.arc(tx+ox,oy,6,0,Math.PI*2);ctx.fill()}
- const t=state.xmas?state.xmas.t:0;
- const bx=Math.min(tx-90,140+t*2.0);
- const sp=CAT.crownR;ctx.drawImage(sp,bx,330,sp.width,sp.height);
- ctx.drawImage(CAT.idleR,170,340,CAT.idleR.width,CAT.idleR.height);
- ctx.fillStyle='#fff';ctx.font='bold 16px monospace';ctx.textAlign='center';
- ctx.fillText('桥塌了！进入地下圣诞树房间，白猫走向圣诞树...',W/2,40);ctx.textAlign='left';
-}
-function render(){
- if(!state.lvl)return;
- if(state.mode==='xmas'){renderXmas();return}
- const lvl=state.lvl,cam=Math.floor(state.camX);
- let skyTop=lvl.theme.sky,skyBot=lvl.isCastleBoss?'#450a0a':lvl.isNightGround?'#0f172a':'#e0e7ff';
- if(lvl.isWater){skyTop='#0e7490';skyBot='#164e63'}
- const grad=ctx.createLinearGradient(0,0,0,H);
- grad.addColorStop(0,skyTop);grad.addColorStop(1,skyBot);
- ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
- ctx.save();ctx.translate(-cam,0);
- ctx.fillStyle=lvl.theme.hill;
- for(let i=0;i<28;i++){const hx=i*520-(cam*.25)%520;ctx.beginPath();ctx.arc(hx,H-80,100,Math.PI,0);ctx.fill()}
 
- for(const lp of lvl.lavaPits){
-  if(lp.x+lp.w<cam-80||lp.x>cam+W+80)continue;
-  const lavaGrad=ctx.createLinearGradient(0,GY,0,H);
-  lavaGrad.addColorStop(0,'#f97316');lavaGrad.addColorStop(1,'#7f1d1d');
-  ctx.fillStyle=lavaGrad;ctx.fillRect(lp.x,GY+6,lp.w,H-GY);
-  ctx.fillStyle='#fef08a';const wave=Math.sin(state.frame*0.15+lp.x)*3;
-  ctx.fillRect(lp.x,GY+8+wave*0.3,lp.w,5);
-  for(const fb of lp.fireballs){
-   ctx.fillStyle='#f97316';ctx.beginPath();ctx.arc(fb.x,fb.y,11,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle='#fef08a';ctx.beginPath();ctx.arc(fb.x-2,fb.y-2,5,0,Math.PI*2);ctx.fill();
+function drawPlayerSprite() {
+  if (player.dead && player.deadTimer <= 0) return;
+  let sp = player.facing > 0 ? CAT.idleR : CAT.idleL;
+  if (!player.onGround) sp = player.facing > 0 ? CAT.idleR : CAT.idleL;
+  else if (Math.abs(player.vx) > 0.5 || (state.clearAnim && state.clearAnim.phase !== 'lower')) {
+    const f = Math.floor(player.walkT) % 2;
+    sp = player.facing > 0 ? (f ? CAT.w1R : CAT.w2R) : (f ? CAT.w1L : CAT.w2L);
   }
- }
+  const bob = (player.onGround && Math.abs(player.vx) > 0.5) ? Math.sin(player.walkT * 1.5) * 1.5 : 0;
+  const dx = player.x + player.w / 2 - sp.width / 2;
+  const dy = player.y + player.h - sp.height + bob;
+  ctx.save(); ctx.translate(dx + sp.width / 2, dy + sp.height);
+  if (player.springFly || player.thrown) ctx.rotate(state.frame * 0.22);
+  ctx.scale(player.visSX, player.visSY);
+  ctx.drawImage(sp, -sp.width / 2, -sp.height);
+  ctx.restore();
+}
 
- for(const s of lvl.solids){
-  if(s.x+s.w<cam-80||s.x>cam+W+80)continue;
-  if(s.type==='ground'){
-   ctx.fillStyle=lvl.theme.ground;ctx.fillRect(s.x,s.y,s.w,s.h);
-   ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(s.x,s.y,s.w,5);
-   ctx.strokeStyle='#2b1508';ctx.lineWidth=2;ctx.strokeRect(s.x,s.y,s.w,s.h);
-  }else if(s.type==='question')drawQuestion(s.x,s.y,s.hit,s.spawn,s.bump);
-  else if(s.type==='pole'){ctx.fillStyle='#e2e8f0';ctx.fillRect(s.x,s.y,s.w,s.h);ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.strokeRect(s.x,s.y,s.w,s.h)}
-  else if(s.type==='tree'){
-   ctx.fillStyle='#78350f';ctx.fillRect(s.x,s.y,s.w,s.h);
-   ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.strokeRect(s.x,s.y,s.w,s.h);
-  }else if(s.type==='treeTop'){
-   ctx.fillStyle='#16a34a';ctx.fillRect(s.x,s.y,s.w,s.h);
-   ctx.fillStyle='#22c55e';ctx.fillRect(s.x+4,s.y+2,s.w-8,6);
-   ctx.strokeStyle='#052e16';ctx.lineWidth=2;ctx.strokeRect(s.x,s.y,s.w,s.h);
-  }else drawBrick(s.x,s.y,s.w,s.h);
- }
- for(const hb of lvl.hiddenBlocks)drawHiddenBlock(hb);
- for(const ft of lvl.fallingTiles){
-  if(ft.fallen)continue;
-  ctx.fillStyle=ft.triggered?'#9ca3af':'#b57237';ctx.fillRect(ft.x,ft.y,ft.w,ft.h);
-  ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.strokeRect(ft.x,ft.y,ft.w,ft.h);
-  ctx.fillStyle='#fff';ctx.font='bold 14px monospace';ctx.fillText('↓',ft.x+10,ft.y+22);
- }
- for(const bt of lvl.breakTiles){
-  if(bt.broken)continue;
-  ctx.fillStyle='#eab308';ctx.fillRect(bt.x,bt.y,bt.w,bt.h);
-  ctx.strokeStyle='#713f12';ctx.lineWidth=2;ctx.strokeRect(bt.x,bt.y,bt.w,bt.h);
-  ctx.beginPath();ctx.moveTo(bt.x+6,bt.y);ctx.lineTo(bt.x+16,bt.y+bt.h);ctx.moveTo(bt.x+20,bt.y);ctx.lineTo(bt.x+12,bt.y+bt.h);ctx.stroke();
- }
- for(const hs of lvl.hiddenSpikes)if(hs.revealed)drawSpikes(hs.x,hs.y,hs.w,hs.h);
- for(const sp of lvl.spikes)drawSpikes(sp.x,sp.y,sp.w,sp.h);
- for(const sp of lvl.springs){if(sp.x+sp.w<cam-60||sp.x>cam+W+60)continue;drawSpringTrap(sp)}
- for(const p of lvl.pipes)drawPipe(p);
- if(lvl.whips.length)for(const wp of lvl.whips)drawWhip(wp);
- if(lvl.fireTraps.length)for(const ft of lvl.fireTraps)drawFireTrap(ft);
- for(const cw of lvl.clothWalls){
-  ctx.fillStyle='rgba(248,250,252,.85)';ctx.fillRect(cw.x,cw.y,cw.w,cw.h);
-  ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.strokeRect(cw.x,cw.y,cw.w,cw.h);
- }
- for(const fl of lvl.flags){
-  if(!fl.active)continue;
-  ctx.fillStyle='#e2e8f0';ctx.fillRect(fl.x,fl.y,4,fl.h);
-  ctx.fillStyle='#22c55e';ctx.beginPath();ctx.moveTo(fl.x+4,fl.y+8);ctx.lineTo(fl.x+30,fl.y+18);ctx.lineTo(fl.x+4,fl.y+28);ctx.fill();
- }
- if(lvl.bridge&&!lvl.bridge.collapsed){
-  const b=lvl.bridge;ctx.fillStyle='#b45309';ctx.fillRect(b.x,b.y,b.w,b.h);
-  ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.strokeRect(b.x,b.y,b.w,b.h);
- }
- if(lvl.boss&&!lvl.boss.dead){
-  const sp=lvl.boss.swordOut?CAT.angryL:CAT.crownL;
-  ctx.drawImage(sp,lvl.boss.x,lvl.boss.y,sp.width,sp.height);
-  if(lvl.boss.swordOut&&lvl.sword&&!lvl.bridge.collapsed){
-   ctx.fillStyle='#e2e8f0';ctx.fillRect(lvl.sword.x,lvl.sword.y,lvl.sword.w,6);
-   ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.strokeRect(lvl.sword.x,lvl.sword.y,lvl.sword.w,6);
+function renderXmas() {
+  ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+  for (let y = 0; y < H; y += 32) for (let x = 0; x < W; x += 64) ctx.strokeRect(x + ((y/32)%2?32:0), y, 64, 32);
+  ctx.fillStyle = '#475569'; ctx.fillRect(120, 380, 560, 22);
+  const tx = 520, ty = 110;
+  ctx.fillStyle = '#78350f'; ctx.fillRect(tx-10, ty+160, 20, 40);
+  for (let i = 0; i < 3; i++) {
+    const top = ty + i*50, half = 45 + i*28;
+    ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.moveTo(tx, top); ctx.lineTo(tx-half, top+72); ctx.lineTo(tx+half, top+72); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#052e16'; ctx.lineWidth = 2; ctx.stroke();
   }
- }
- for(const sh of lvl.shrooms){
-  if(!sh.active||sh.fallen)continue;
-  ctx.fillStyle='#f5e642';ctx.fillRect(sh.x+7,sh.y+13,12,15);
-  ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.strokeRect(sh.x+7,sh.y+13,12,15);
-  ctx.fillStyle='#e11d48';ctx.beginPath();ctx.arc(sh.x+13,sh.y+14,13,Math.PI,0);ctx.fill();ctx.stroke();
-  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(sh.x+13,sh.y+7,4,0,Math.PI*2);ctx.fill();
- }
- for(const f of lvl.fish){
-  if(!f.alive)continue;
-  ctx.fillStyle='#38bdf8';ctx.beginPath();ctx.ellipse(f.x+12,f.y+10,14,8,0,0,Math.PI*2);ctx.fill();
-  ctx.beginPath();ctx.moveTo(f.x+(f.vx>0?0:24),f.y+10);ctx.lineTo(f.x+(f.vx>0?-10:34),f.y+4);ctx.lineTo(f.x+(f.vx>0?-10:34),f.y+16);ctx.fill();
-  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(f.x+(f.vx>0?18:6),f.y+8,2.5,0,Math.PI*2);ctx.fill();
- }
- for(const j of lvl.jellies){
-  if(!j.alive)continue;
-  ctx.fillStyle='rgba(236,72,153,0.85)';ctx.beginPath();ctx.arc(j.x,j.y,14,Math.PI,0);ctx.fill();
-  ctx.strokeStyle='rgba(236,72,153,0.85)';ctx.lineWidth=2;
-  for(let k=-8;k<=8;k+=8){ctx.beginPath();ctx.moveTo(j.x+k,j.y);ctx.lineTo(j.x+k,j.y+16+Math.sin(state.frame*0.2+k)*4);ctx.stroke()}
- }
- for(const f of lvl.flyers){
-  if(!f.alive)continue;
-  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(f.x+12,f.y+12,11,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.stroke();
-  ctx.fillStyle='#111';ctx.fillRect(f.x+8,f.y+9,2,3);ctx.fillRect(f.x+14,f.y+9,2,3);
-  ctx.fillStyle='#e2e8f0';const prop=Math.sin(state.frame*.4)*6;ctx.fillRect(f.x+12+prop-10,f.y-4,20,4);
- }
- for(const m of lvl.missiles){
-  if(!m.active)continue;
-  ctx.fillStyle=m.dir==='up'?'#f97316':'#ef4444';ctx.beginPath();ctx.arc(m.x+11,m.y+11,11,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.stroke();
-  ctx.fillStyle='#e2e8f0';ctx.fillRect(m.x+3,m.y-4,16,4);
- }
- for(const fb of lvl.fireballs){
-  ctx.fillStyle='#f97316';ctx.beginPath();ctx.arc(fb.x,fb.y,fb.r||8,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#fef08a';ctx.beginPath();ctx.arc(fb.x-2,fb.y-2,(fb.r||8)*0.5,0,Math.PI*2);ctx.fill();
- }
- for(const qb of lvl.qballs){
-  if(qb.hit)continue;
-  ctx.fillStyle='#22c55e';ctx.beginPath();ctx.arc(qb.x,qb.y,qb.r,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.stroke();
-  ctx.fillStyle='#fff';ctx.font='bold 18px monospace';ctx.textAlign='center';ctx.fillText('?',qb.x,qb.y+6);ctx.textAlign='left';
- }
- for(const fb of lvl.fallingBlocks){
-  if(!fb.triggered||fb.fallen)continue;
-  ctx.fillStyle='#b57237';ctx.fillRect(fb.x,fb.y,fb.w,fb.h);
-  ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.strokeRect(fb.x,fb.y,fb.w,fb.h);
- }
- for(const st of lvl.stars){
-  if(st.fallen)continue;
-  ctx.save();ctx.translate(st.x+10,st.y+10);
-  ctx.fillStyle='#fde047';ctx.strokeStyle='#111';ctx.lineWidth=2;
-  ctx.beginPath();
-  for(let i=0;i<5;i++){const a=(i*4*Math.PI/5)-Math.PI/2;const px=Math.cos(a)*11,py=Math.sin(a)*11;i===0?ctx.moveTo(px,py):ctx.lineTo(px,py)}
-  ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
- }
- for(const e of lvl.enemies){
-  if(!e.alive)continue;
-  if(e.type==='robot'){drawRobot(e);continue}
-  if(e.type==='turtle'){
-   if(e.state==='walk'){
-    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(e.x+13,e.y+14,10,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.stroke();
-    ctx.fillStyle='#16a34a';ctx.beginPath();ctx.arc(e.x+13,e.y+11,11,Math.PI,0);ctx.fill();ctx.stroke();
-   }else{
-    ctx.fillStyle='#16a34a';ctx.beginPath();ctx.ellipse(e.x+13,e.y+16,12,9,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.stroke();
-   }
-  }else{
-   ctx.fillStyle='#22c55e';ctx.fillRect(e.x+2,e.y+16,18,8);
-   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(e.x+12,e.y+12,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.stroke();
-   ctx.fillStyle='#111';ctx.fillRect(e.x+8,e.y+9,2,3);ctx.fillRect(e.x+14,e.y+9,2,3);ctx.fillRect(e.x+9,e.y+14,6,4);
-   if(e.type==='spring'){ctx.fillStyle='#fef08a';for(let k=0;k<4;k++){ctx.beginPath();ctx.moveTo(e.x+3+k*6,e.y+7);ctx.lineTo(e.x+6+k*6,e.y-2);ctx.lineTo(e.x+9+k*6,e.y+7);ctx.fill()}}
-   if(e.type==='crown'){ctx.fillStyle='#facc15';ctx.beginPath();ctx.moveTo(e.x+4,e.y+2);ctx.lineTo(e.x+8,e.y-7);ctx.lineTo(e.x+12,e.y-1);ctx.lineTo(e.x+16,e.y-7);ctx.lineTo(e.x+20,e.y+2);ctx.closePath();ctx.fill();ctx.stroke()}
+  ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(tx, ty-6, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  const lights = [
+    [-25,ty+45,'#ef4444'],[20,ty+55,'#3b82f6'],[-40,ty+95,'#facc15'],[10,ty+105,'#ef4444'],
+    [35,ty+98,'#22c55e'],[-55,ty+140,'#f472b6'],[0,ty+145,'#facc15'],[48,ty+142,'#38bdf8']
+  ];
+  for (const [ox, oy, col] of lights) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(tx+ox, oy, 6, 0, Math.PI * 2); ctx.fill(); }
+  const t = state.xmas ? state.xmas.t : 0, bx = Math.min(tx-90, 140 + t*2.0);
+  const sp = CAT.crownR; ctx.drawImage(sp, bx, 330, sp.width, sp.height);
+  ctx.drawImage(CAT.idleR, 170, 340, CAT.idleR.width, CAT.idleR.height);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center';
+  ctx.fillText('桥塌了！进入地下圣诞树房间，白猫走向圣诞树...', W/2, 40); ctx.textAlign = 'left';
+}
+
+function render() {
+  if (!state.lvl) return;
+  if (state.mode === 'xmas') { renderXmas(); return; }
+  const lvl = state.lvl, cam = Math.floor(state.camX);
+  let skyTop = lvl.theme.sky;
+  let skyBot = lvl.isCastleBoss ? '#450a0a' : lvl.isNightGround ? '#0f172a' : '#e0e7ff';
+  if (lvl.isWaterTheme) { skyTop = '#0e7490'; skyBot = '#164e63'; }
+  else if (lvl.isUnder) { skyTop = '#09090b'; skyBot = '#18181b'; }
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, skyTop); grad.addColorStop(1, skyBot);
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+
+  ctx.save(); ctx.translate(-cam, 0);
+  ctx.fillStyle = lvl.theme.hill;
+  for (let i = 0; i < 28; i++) { const hx = i*520 - (cam*0.25)%520; ctx.beginPath(); ctx.arc(hx, H-80, 100, Math.PI, 0); ctx.fill(); }
+
+  for (const lp of lvl.lavaPits) {
+    if (lp.x + lp.w < cam - 80 || lp.x > cam + W + 80) continue;
+    const lavaGrad = ctx.createLinearGradient(0, GY, 0, H);
+    lavaGrad.addColorStop(0, '#f97316'); lavaGrad.addColorStop(1, '#7f1d1d');
+    ctx.fillStyle = lavaGrad; ctx.fillRect(lp.x, GY+6, lp.w, H-GY);
+    ctx.fillStyle = '#fef08a'; const wave = Math.sin(state.frame*0.15 + lp.x)*3;
+    ctx.fillRect(lp.x, GY+8+wave*0.3, lp.w, 5);
+    for (const fb of lp.fireballs) {
+      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(fb.x, fb.y, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(fb.x-2, fb.y-2, 5, 0, Math.PI * 2); ctx.fill();
+    }
   }
- }
- if(!lvl.isCastleBoss&&lvl.endX){
-  ctx.fillStyle='#e2e8f0';ctx.fillRect(lvl.endX,GY-150,5,150);
-  ctx.fillStyle='#22c55e';ctx.beginPath();ctx.moveTo(lvl.endX+5,GY-145);ctx.lineTo(lvl.endX+42,GY-130);ctx.lineTo(lvl.endX+5,GY-115);ctx.fill();
- }
- drawPlayerSprite();
- for(const p of state.particles){ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4)}
- ctx.restore();
- if(state.msgTimer>0&&state.msg){
-  ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect(W/2-240,46,480,32);
-  ctx.fillStyle='#fff';ctx.font='bold 14px monospace';ctx.textAlign='center';ctx.fillText(state.msg,W/2,67);ctx.textAlign='left';
- }
+
+  for (const s of lvl.solids) {
+    if (s.x + s.w < cam - 80 || s.x > cam + W + 80) continue;
+    if (s.type === 'ground') {
+      ctx.fillStyle = lvl.theme.ground; ctx.fillRect(s.x, s.y, s.w, s.h);
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(s.x, s.y, s.w, 5);
+      ctx.strokeStyle = '#2b1508'; ctx.lineWidth = 2; ctx.strokeRect(s.x, s.y, s.w, s.h);
+    } else if (s.type === 'question') drawQuestion(s.x, s.y, s.hit, s.spawn, s.bump);
+    else if (s.type === 'pole') { ctx.fillStyle = '#e2e8f0'; ctx.fillRect(s.x, s.y, s.w, s.h); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(s.x, s.y, s.w, s.h); }
+    else if (s.type === 'tree') { ctx.fillStyle = '#78350f'; ctx.fillRect(s.x, s.y, s.w, s.h); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(s.x, s.y, s.w, s.h); }
+    else if (s.type === 'treeTop') { ctx.fillStyle = '#16a34a'; ctx.fillRect(s.x, s.y, s.w, s.h); ctx.fillStyle = '#22c55e'; ctx.fillRect(s.x+4, s.y+2, s.w-8, 6); ctx.strokeStyle = '#052e16'; ctx.lineWidth = 2; ctx.strokeRect(s.x, s.y, s.w, s.h); }
+    else drawBrick(s.x, s.y, s.w, s.h);
+  }
+
+  for (const hb of lvl.hiddenBlocks) drawHiddenBlock(hb);
+
+  for (const ft of lvl.fallingTiles) {
+    if (ft.fallen) continue;
+    ctx.fillStyle = ft.triggered ? '#9ca3af' : '#b57237'; ctx.fillRect(ft.x, ft.y, ft.w, ft.h);
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(ft.x, ft.y, ft.w, ft.h);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px monospace'; ctx.fillText('↓', ft.x+10, ft.y+22);
+  }
+  for (const bt of lvl.breakTiles) {
+    if (bt.broken) continue;
+    ctx.fillStyle = '#eab308'; ctx.fillRect(bt.x, bt.y, bt.w, bt.h);
+    ctx.strokeStyle = '#713f12'; ctx.lineWidth = 2; ctx.strokeRect(bt.x, bt.y, bt.w, bt.h);
+    ctx.beginPath(); ctx.moveTo(bt.x+6, bt.y); ctx.lineTo(bt.x+16, bt.y+bt.h); ctx.moveTo(bt.x+20, bt.y); ctx.lineTo(bt.x+12, bt.y+bt.h); ctx.stroke();
+  }
+  for (const hs of lvl.hiddenSpikes) if (hs.revealed) drawSpikes(hs.x, hs.y, hs.w, hs.h);
+  for (const sp of lvl.spikes) drawSpikes(sp.x, sp.y, sp.w, sp.h);
+  for (const sp of lvl.springs) { if (sp.x + sp.w < cam - 60 || sp.x > cam + W + 60) continue; drawSpringTrap(sp); }
+  for (const p of lvl.pipes) drawPipe(p);
+  if (lvl.whips.length) for (const wp of lvl.whips) drawWhip(wp);
+  if (lvl.fireTraps.length) for (const ft of lvl.fireTraps) drawFireTrap(ft);
+
+  for (const fl of lvl.flags) {
+    if (fl.checkpoint && !fl.active) continue;
+    if (!fl.checkpoint && !fl.active && !state.clearAnim) continue;
+    let fy = fl.y;
+    if (state.clearAnim && !fl.checkpoint) fy = state.clearAnim.flagY;
+    ctx.fillStyle = '#e2e8f0'; ctx.fillRect(fl.x, fl.y, 4, fl.h);
+    ctx.fillStyle = fl.checkpoint ? '#38bdf8' : '#22c55e';
+    ctx.beginPath(); ctx.moveTo(fl.x+4, fy+8); ctx.lineTo(fl.x+30, fy+18); ctx.lineTo(fl.x+4, fy+28); ctx.fill();
+  }
+
+  if (lvl.gateX) {
+    const gx = lvl.gateX, open = (state.clearAnim && state.clearAnim.phase !== 'lower') ? 1 : 0;
+    ctx.fillStyle = '#6b7280'; ctx.fillRect(gx, GY-140, 90, 140);
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(gx, GY-140, 90, 140);
+    ctx.fillStyle = '#111'; ctx.fillRect(gx+24, GY-90, 42, 90);
+    if (open) { ctx.fillStyle = '#fef3c7'; ctx.fillRect(gx+26, GY-88, 38, 86); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(gx+26, GY-88, 38, 86); }
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(gx-6, GY-140); ctx.lineTo(gx+45, GY-168); ctx.lineTo(gx+96, GY-140); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+
+  if (lvl.bridge && !lvl.bridge.collapsed) {
+    const b = lvl.bridge; ctx.fillStyle = '#b45309'; ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(b.x, b.y, b.w, b.h);
+  }
+  if (lvl.boss && !lvl.boss.dead) {
+    const sp = lvl.boss.swordOut ? CAT.angryL : CAT.crownL;
+    ctx.drawImage(sp, lvl.boss.x, lvl.boss.y, sp.width, sp.height);
+    if (lvl.boss.swordOut && lvl.sword && !lvl.bridge.collapsed) {
+      ctx.fillStyle = '#e2e8f0'; ctx.fillRect(lvl.sword.x, lvl.sword.y, lvl.sword.w, 6);
+      ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(lvl.sword.x, lvl.sword.y, lvl.sword.w, 6);
+    }
+  }
+
+  for (const up of lvl.oneUps) {
+    if (!up.active || up.fallen || up.got) continue;
+    ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(up.x+12, up.y+10, 12, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#fef3c7'; ctx.fillRect(up.x+8, up.y+10, 8, 12);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 10px monospace'; ctx.fillText('1UP', up.x-2, up.y+6);
+  }
+  for (const sh of lvl.shrooms) {
+    if (!sh.active || sh.fallen) continue;
+    ctx.fillStyle = '#f5e642'; ctx.fillRect(sh.x+7, sh.y+13, 12, 15);
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(sh.x+7, sh.y+13, 12, 15);
+    ctx.fillStyle = '#e11d48'; ctx.beginPath(); ctx.arc(sh.x+13, sh.y+14, 13, Math.PI, 0); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sh.x+13, sh.y+7, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const f of lvl.fish) {
+    if (!f.alive) continue;
+    ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.ellipse(f.x+12, f.y+10, 14, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(f.x+(f.vx>0?0:24), f.y+10); ctx.lineTo(f.x+(f.vx>0?-10:34), f.y+4); ctx.lineTo(f.x+(f.vx>0?-10:34), f.y+16); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(f.x+(f.vx>0?18:6), f.y+8, 2.5, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const j of lvl.jellies) {
+    if (!j.alive) continue;
+    ctx.fillStyle = 'rgba(236,72,153,0.85)'; ctx.beginPath(); ctx.arc(j.x, j.y, 14, Math.PI, 0); ctx.fill();
+    ctx.strokeStyle = 'rgba(236,72,153,0.85)'; ctx.lineWidth = 2;
+    for (let k = -8; k <= 8; k += 8) { ctx.beginPath(); ctx.moveTo(j.x+k, j.y); ctx.lineTo(j.x+k, j.y+16+Math.sin(state.frame*0.2+k)*4); ctx.stroke(); }
+  }
+  for (const f of lvl.flyers) {
+    if (!f.alive) continue;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(f.x+12, f.y+12, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#111'; ctx.fillRect(f.x+8, f.y+9, 2, 3); ctx.fillRect(f.x+14, f.y+9, 2, 3);
+    ctx.fillStyle = '#e2e8f0'; const prop = Math.sin(state.frame * .4) * 6; ctx.fillRect(f.x+12+prop-10, f.y-4, 20, 4);
+  }
+  for (const m of lvl.missiles) {
+    if (!m.active) continue;
+    ctx.fillStyle = m.dir === 'up' ? '#f97316' : '#ef4444';
+    ctx.beginPath(); ctx.arc(m.x+11, m.y+11, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#e2e8f0'; ctx.fillRect(m.x+3, m.y-4, 16, 4);
+  }
+  for (const fb of lvl.fireballs) {
+    ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(fb.x, fb.y, fb.r || 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(fb.x-2, fb.y-2, (fb.r || 8)*0.5, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const qb of lvl.qballs) {
+    if (qb.hit) continue;
+    ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(qb.x, qb.y, qb.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center'; ctx.fillText('?', qb.x, qb.y+6); ctx.textAlign = 'left';
+  }
+  for (const fb of lvl.fallingBlocks) {
+    if (!fb.triggered || fb.fallen) continue;
+    ctx.fillStyle = '#b57237'; ctx.fillRect(fb.x, fb.y, fb.w, fb.h);
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(fb.x, fb.y, fb.w, fb.h);
+  }
+  for (const st of lvl.stars) {
+    if (st.fallen) continue;
+    ctx.save(); ctx.translate(st.x+10, st.y+10);
+    ctx.fillStyle = '#fde047'; ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = (i * 4 * Math.PI / 5) - Math.PI / 2;
+      const px = Math.cos(a) * 11, py = Math.sin(a) * 11;
+      i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  for (const e of lvl.enemies) {
+    if (!e.alive) continue;
+    if (e.type === 'robot') { drawRobot(e); continue; }
+    if (e.type === 'turtle') {
+      if (e.state === 'walk') {
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(e.x+13, e.y+14, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.arc(e.x+13, e.y+11, 11, Math.PI, 0); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.ellipse(e.x+13, e.y+16, 12, 9, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = '#22c55e'; ctx.fillRect(e.x+2, e.y+16, 18, 8);
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(e.x+12, e.y+12, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#111'; ctx.fillRect(e.x+8, e.y+9, 2, 3); ctx.fillRect(e.x+14, e.y+9, 2, 3); ctx.fillRect(e.x+9, e.y+14, 6, 4);
+      if (e.type === 'spring') {
+        ctx.fillStyle = '#fef08a';
+        for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(e.x+3+k*6, e.y+7); ctx.lineTo(e.x+6+k*6, e.y-2); ctx.lineTo(e.x+9+k*6, e.y+7); ctx.fill(); }
+      }
+      if (e.type === 'crown') {
+        ctx.fillStyle = '#facc15'; ctx.beginPath();
+        ctx.moveTo(e.x+4, e.y+2); ctx.lineTo(e.x+8, e.y-7); ctx.lineTo(e.x+12, e.y-1);
+        ctx.lineTo(e.x+16, e.y-7); ctx.lineTo(e.x+20, e.y+2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    }
+  }
+
+  drawPlayerSprite();
+  for (const p of state.particles) { ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, 4, 4); }
+  if (state.clearAnim && state.clearAnim.phase === 'enter') {
+    const a = Math.min(0.85, state.clearAnim.enterT / 40);
+    ctx.fillStyle = 'rgba(0,0,0,' + a + ')'; ctx.fillRect(cam, 0, W, H);
+  }
+  ctx.restore();
+
+  if (state.msgTimer > 0 && state.msg) {
+    ctx.fillStyle = 'rgba(0,0,0,.72)'; ctx.fillRect(W/2 - 240, 46, 480, 32);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(state.msg, W/2, 67); ctx.textAlign = 'left';
+  }
 }
-function loop(){update();updateHUD();render();requestAnimationFrame(loop)}
-const overlay=document.getElementById('overlay'),lvBar=document.getElementById('lvBar'),startBtn=document.getElementById('startBtn');
-function showOverlay(title,desc,btnText,onClick){
- overlay.querySelector('h1').textContent=title;overlay.querySelector('p').textContent=desc;
- startBtn.textContent=btnText;startBtn.onclick=onClick;overlay.classList.remove('hidden');
+
+function loop() { update(); updateHUD(); render(); requestAnimationFrame(loop); }
+
+const overlay = document.getElementById('overlay');
+const lvBar = document.getElementById('lvBar');
+const startBtn = document.getElementById('startBtn');
+
+function showOverlay(title, desc, btnText, onClick) {
+  overlay.querySelector('h1').textContent = title;
+  overlay.querySelector('p').textContent = desc;
+  startBtn.textContent = btnText;
+  startBtn.onclick = onClick;
+  overlay.classList.remove('hidden');
 }
-startBtn.onclick=()=>{overlay.classList.add('hidden');resetGame(0,true)};
-ALL_NAMES.forEach((name,idx)=>{
- const world=Math.floor(idx/4)+1, sub=(idx%4)+1;
- let cls='lvb';
- if(sub===2)cls+=' under';
- else if(sub===3)cls+=' tree';
- else if(sub===4)cls+=' castle';
- else if(world===3||world===6)cls+=' night';
- const b=document.createElement('button');b.className=cls;b.textContent=name;
- b.onclick=()=>{overlay.classList.add('hidden');resetGame(idx,false)};lvBar.appendChild(b);
+
+startBtn.onclick = () => { overlay.classList.add('hidden'); resetGame(0, true); };
+
+ALL_NAMES.forEach((name, idx) => {
+  const world = Math.floor(idx / 4) + 1, sub = (idx % 4) + 1;
+  let cls = 'lvb';
+  if (sub === 2) cls += ' under';
+  else if (sub === 3) cls += ' tree';
+  else if (sub === 4) cls += ' castle';
+  else if (world === 3 || world === 6) cls += ' night';
+  const b = document.createElement('button');
+  b.className = cls; b.textContent = name;
+  b.onclick = () => { overlay.classList.add('hidden'); resetGame(idx, false); };
+  lvBar.appendChild(b);
 });
-state.lvl=buildMap(0);state.running=false;updateHUD();loop();
+
+state.lvl = buildMap(0);
+state.running = false;
+updateHUD();
+loop();
 })();
 </script>
 </body>
