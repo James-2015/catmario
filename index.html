@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>猫里奥 32关 - 2-2/7-2地下关/难度逐级拉开</title>
+<title>猫里奥 32关 - 2-2/7-2地下关已修复/难度递进</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
 body{margin:0;min-height:100vh;background:#19162b;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Courier New',monospace;color:#fff;overflow-x:hidden}
@@ -38,9 +38,9 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;max-w
 <span id="hudLives">生命: 5</span>
 </div>
 <div id="overlay">
-<h1>🐱 猫里奥 32关 难度阶梯版</h1>
-<p>WASD/方向键移动，空格/↑跳跃，<b>站到管道口上再按 ↓ 进入地下关</b>。<br>
-世界之间难度明显拉开：W1 教学、W2 起步、W3 提速、W4 机器人与火、W5 岩浆深蓝、W6 夜空高压、W7 地狱、W8 极限。第一世界保持原样。</p>
+<h1>🐱 猫里奥 32关 修复加强版</h1>
+<p>WASD/方向键移动，空格/↑跳跃，<b>↓/S 进出管道</b>。<br>
+<b>已修复 2-2 / 7-2 无法进入地下关</b>；地下关加长加强；难度严格递进：世界1 &lt; 世界2 &lt; 世界3 &lt; … &lt; 世界8（最难）。初始5命，每关3存档旗。</p>
 <button class="btn" id="startBtn">开始游戏 (1-1)</button>
 <div id="lvBar"></div>
 </div>
@@ -54,7 +54,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;max-w
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 const W = canvas.width, H = canvas.height;
 const TILE = 32, GY = 13 * TILE, WORLD_W = 20000;
-const CP_KEY = 'catmario_32levels_v40';
+const CP_KEY = 'catmario_32levels_v38';
 const ALL_NAMES = [];
 for (let w = 1; w <= 8; w++) for (let s = 1; s <= 4; s++) ALL_NAMES.push(w + '-' + s);
 
@@ -98,7 +98,7 @@ const GRAV_UP = 0.48, GRAV_DOWN = 0.72, MOVE_SPEED = 3.6;
 const JUMP_BASE = -8.8, JUMP_HOLD_ADD = -0.30, JUMP_HOLD_MAX = 24, MAX_FALL = 13.0;
 
 let state = { running:false, levelIdx:0, mode:'ground', frame:0, camX:0, score:0, lives:5, msg:'', msgTimer:0, particles:[], lvl:null, xmas:null, clearAnim:null };
-const player = { x:40, y:340, w:18, h:26, vx:0, vy:0, onGround:false, facing:1, dead:false, deadTimer:0, invuln:0, walkT:0, jumping:false, jumpHolding:false, jumpTime:0, coyote:0, jumpBuf:0, fallVy:0, visSX:1, visSY:1, landSquash:0, springFly:false, thrown:false, thrownTimer:0, grabbedBy:null, standPipe:null };
+const player = { x:40, y:340, w:18, h:26, vx:0, vy:0, onGround:false, facing:1, dead:false, deadTimer:0, invuln:0, walkT:0, jumping:false, jumpHolding:false, jumpTime:0, coyote:0, jumpBuf:0, fallVy:0, visSX:1, visSY:1, landSquash:0, springFly:false, thrown:false, thrownTimer:0, grabbedBy:null };
 
 function overlap(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
 function addParts(x, y, color, n = 8) { for (let i = 0; i < n; i++) state.particles.push({ x, y, vx:(Math.random()-.5)*5, vy:(Math.random()-.5)*5-2, life:22+Math.random()*12, color }); }
@@ -114,49 +114,28 @@ function spawnQBall(lvl, x, y) { lvl.qballs.push({ x, y, r:16, hit:false }); }
 function spawn1UP(lvl, x, y, vx = 1.0) { lvl.oneUps.push({ x, y, w:24, h:24, vx, vy:-2.4, active:true, fallen:false, got:false }); }
 function makeRng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
-// ===== 难度阶梯：世界之间差距明显拉开 =====
-const TIER = [
-  // w1 教学：几乎不额外加料（保持第一世界原样）
-  { pitMul:0.00, pitBonus:0, segMul:1.00, spawnMul:0.00, lava:0, missile:0, fireTrap:0, whip:0, fish:0, enemyBonus:0, springTrap:0, stepBonus:0 },
-  // w2 起步
-  { pitMul:0.45, pitBonus:2, segMul:0.90, spawnMul:0.35, lava:0, missile:0.35, fireTrap:0, whip:0, fish:0, enemyBonus:1, springTrap:0.30, stepBonus:30 },
-  // w3 提速
-  { pitMul:1.00, pitBonus:4, segMul:0.78, spawnMul:0.80, lava:0, missile:0.70, fireTrap:0.15, whip:0, fish:0.35, enemyBonus:2, springTrap:0.60, stepBonus:70 },
-  // w4 机器人与火
-  { pitMul:1.60, pitBonus:6, segMul:0.66, spawnMul:1.30, lava:0, missile:1.05, fireTrap:0.55, whip:0.20, fish:0.6, enemyBonus:3, springTrap:0.90, stepBonus:110 },
-  // w5 岩浆深蓝
-  { pitMul:2.30, pitBonus:9, segMul:0.55, spawnMul:1.85, lava:0.55, missile:1.45, fireTrap:0.90, whip:0.45, fish:1.0, enemyBonus:4, springTrap:1.20, stepBonus:150 },
-  // w6 夜空高压
-  { pitMul:3.10, pitBonus:12, segMul:0.46, spawnMul:2.45, lava:0.80, missile:1.85, fireTrap:1.25, whip:0.75, fish:1.3, enemyBonus:5, springTrap:1.55, stepBonus:190 },
-  // w7 地狱
-  { pitMul:4.00, pitBonus:15, segMul:0.38, spawnMul:3.10, lava:1.00, missile:2.30, fireTrap:1.65, whip:1.10, fish:1.6, enemyBonus:6, springTrap:1.90, stepBonus:230 },
-  // w8 极限
-  { pitMul:5.20, pitBonus:20, segMul:0.30, spawnMul:4.00, lava:1.00, missile:2.90, fireTrap:2.10, whip:1.55, fish:2.0, enemyBonus:8, springTrap:2.40, stepBonus:280 }
-];
-
 function buildMap(idx) {
   const world = Math.floor(idx / 4) + 1;
   const sub = (idx % 4) + 1;
-  const diff = world - 1;
-  const T = TIER[diff];
+  const diff = world - 1; // 0..7
   const rng = makeRng(1000 + idx * 7919);
   const isNightGround = (sub === 1 && (world === 3 || world === 6));
   const isUnder = (sub === 2);
-  const isWaterTheme = (idx === 5 || idx === 25);
+  const isWaterTheme = (idx === 5 || idx === 25); // 2-2, 7-2 深蓝地下主题
   const isTree = (sub === 3);
   const isCastle = (sub === 4);
   const hard = world >= 4;
 
-  const themes = [
-    { sky:'#a5b4fc', ground:'#b57237', brick:'#b57237', pipe:'#28b828', hill:'#818cf8' },
-    { sky:'#1e293b', ground:'#334155', brick:'#475569', pipe:'#22c55e', hill:'#0f172a' },
-    { sky:'#fde68a', ground:'#f59e0b', brick:'#ef4444', pipe:'#10b981', hill:'#fbbf24' },
-    { sky:'#fca5a5', ground:'#7f1d1d', brick:'#991b1b', pipe:'#f97316', hill:'#dc2626' }
-  ];
-  const theme = isNightGround ? themes[1] : isCastle ? themes[3] : themes[0];
+  // ===== 难度梯度：随世界线性+二次递增，世界8 最高 =====
+  // 原代码里 diffFactor 定义了却没用，这里真正应用：
+  const dLin  = diff;                       // 0..7
+  const dQuad = diff * diff;                // 0,1,4,9,16,25,36,49 世界8陡增
+  const theme = isNightGround ? { sky:'#1e293b', ground:'#334155', brick:'#475569', pipe:'#22c55e', hill:'#0f172a' }
+              : isCastle ? { sky:'#fca5a5', ground:'#7f1d1d', brick:'#991b1b', pipe:'#f97316', hill:'#dc2626' }
+              : { sky:'#a5b4fc', ground:'#b57237', brick:'#b57237', pipe:'#28b828', hill:'#818cf8' };
 
   const lvl = {
-    name: ALL_NAMES[idx], theme, isCastleBoss:isCastle, isWaterTheme, isNightGround, isUnder, diff, tier:T,
+    name: ALL_NAMES[idx], theme, isCastleBoss:isCastle, isWaterTheme, isNightGround, isUnder, world, diff,
     width: WORLD_W, groundY: GY,
     solids: [], hiddenBlocks: [], fallingTiles: [], breakTiles: [], hiddenSpikes: [], spikes: [],
     shrooms: [], missiles: [], flyers: [], stars: [], pipes: [], fireballs: [], qballs: [],
@@ -175,6 +154,7 @@ function buildMap(idx) {
   const hidden1UP = (x, y) => lvl.hiddenBlocks.push({ type:'hidden', x, y, w:TILE, h:TILE, revealed:false, kind:'1up', cd:0 });
   const spike = (x, y, w, h) => lvl.spikes.push({ x, y, w, h });
   const hiddenSpike = (x, y, w = TILE, h = 12) => lvl.hiddenSpikes.push({ x, y, w, h, revealed:false });
+  // 关键修复：入口/出口管不再塞进 lvl.pipes（避免被当成实心墙挡住玩家），单独存 entryPipe/exitPipe
   const pipe = (x, y, w = 40, h = 96, active = false) => lvl.pipes.push({ type:'pipe', x, y, w, h, fireCd:60, active });
   const missile = (x, dir = 'down') => lvl.missiles.push({ x, y:GY-24, w:22, h:22, dir, armed:true, active:false, vy:0 });
   const flyer = (x, y) => lvl.flyers.push({ x, y, baseY:y, w:24, h:24, vx:-0.55, alive:true, phase:x*0.02 });
@@ -200,37 +180,7 @@ function buildMap(idx) {
     checkpointFlag(Math.floor(endX * 0.75));
   };
 
-  // 世界额外加料：从 W2 开始，越往后越凶（W1 不调用）
-  const zBurst = (x, density = 1) => {
-    if (diff < 1) return;
-    const n = Math.ceil(T.spawnMul * density);
-    for (let k = 0; k < n; k++) {
-      const xx = x + 40 + k * Math.max(34, Math.floor(150 / Math.max(0.6, T.spawnMul)));
-      const r = rng();
-      if (r < 0.30) hiddenSpike(xx, GY - 12);
-      else if (r < 0.50) fallTile(xx + 8, GY - 32);
-      else if (r < 0.62) breakTile(xx + 8, GY - 32);
-      else if (r < 0.72) spike(xx, GY - 12, 36, 12);
-      else if (r < 0.80) springTrap(xx + 6, GY - 20);
-      else if (r < 0.88) hiddenStar(xx, GY - 128);
-      else hiddenShroom(xx, GY - 128);
-    }
-    const nm = Math.floor(T.missile * density);
-    for (let k = 0; k < nm; k++) missile(x + 90 + k * 130, rng() < 0.5 ? 'down' : 'up');
-    const ne = Math.floor(T.enemyBonus * density);
-    for (let k = 0; k < ne; k++) {
-      const pool = diff >= 5 ? ['crown','robot','spring','crown'] : diff >= 3 ? ['crown','spring','walker'] : ['walker','spring'];
-      enemy(x + 110 + k * 95, pool[Math.floor(rng() * pool.length)]);
-    }
-    const ns = Math.floor(T.springTrap * density);
-    for (let k = 0; k < ns; k++) springTrap(x + 70 + k * 110, GY - 20);
-    const nw = Math.floor(T.whip * density);
-    for (let k = 0; k < nw; k++) whip(x + 140 + k * 180, GY - (200 + k * 24), hard ? 150 : 130, rng() < 0.5 ? 0 : Math.PI, hard ? 0.06 : 0.045, rng() < 0.5 ? 1 : -1);
-    const nf = Math.floor(T.fireTrap * density);
-    for (let k = 0; k < nf; k++) fireTrap(x + 160 + k * 150, GY - 36, rng() < 0.5 ? 1 : -1, hard ? 85 : 115);
-  };
-
-  // ================= 1-1 独占手绘固定地图（第一世界保持原样） =================
+  // ================= 1-1 独占手绘固定地图（保持原样） =================
   if (idx === 0) {
     ground(0,160);
     brick(64,GY-32); brick(96,GY-64); brick(128,GY-96);
@@ -307,68 +257,79 @@ function buildMap(idx) {
     return lvl;
   }
 
-  // ================= X-2 地下关（2-2 / 7-2 为深蓝地下） =================
+  // ================= X-2 地下关（修复 + 加长 + 加强） =================
   if (isUnder) {
-    ground(0, 760);
-    const inX = 300;
-    lvl.entryPipe = { x:inX, y:GY-64, w:64, h:64, used:false };
-    lvl.pipes.push({ type:'pipe', x:inX, y:GY-64, w:64, h:64, fireCd:9999, active:false, entry:true });
+    // —— 真正的难度递进参数（世界2→8 递增）——
+    const lenBonus   = dLin * 900 + (world === 8 ? 3600 : 0);      // 加长：世界越高地下段越长
+    const ugStart    = 700;
+    const ugEnd      = 15000 + lenBonus;                            // 加长
+    const pitCount   = 4 + dLin * 2 + dQuad * 0.6 + (world === 8 ? 18 : 0); // 加强：坑更多
+    const step       = Math.max(180, 700 - dLin * 55);              // 加强：机关间距更密
+    const enChance   = Math.min(0.95, 0.35 + dLin * 0.09);           // 敌人密度
+    const missileMul = 1 + Math.floor(dLin / 2) + (world === 8 ? 2 : 0);
 
-    const ugStart = 900;
-    const ugLen = Math.floor((9000 + diff * 2600) * (0.85 + T.pitMul * 0.22));
-    const ugEnd = ugStart + ugLen;
-    for (let x = ugStart; x < ugEnd; x += TILE) lvl.solids.push({ type:'brick', x, y:56, w:TILE, h:TILE });
+    ground(0, 600);
+    const inX = 260;
+    // 入口管：单独存 entryPipe，不放进 lvl.pipes，所以不会挡路
+    lvl.entryPipe = { x:inX, y:GY-96, w:64, h:96, used:false };
 
-    const pitCount = Math.floor((5 + diff * 2.4 + T.pitBonus) * (0.8 + T.pitMul * 0.25));
+    // 顶盖
+    for (let x = ugStart - 32; x < ugEnd + 400; x += TILE) lvl.solids.push({ type:'brick', x, y:56, w:TILE, h:TILE });
+
+    // 挖坑
     const pits = [];
-    let px = ugStart + 700;
+    let px = 1500;
     for (let i = 0; i < pitCount && px < ugEnd - 900; i++) {
-      const pw = Math.floor((100 + diff * 16) * (0.8 + T.pitMul * 0.3));
+      const pw = 110 + Math.min(190, dLin * 20 + (world === 8 ? 90 : 0));
       pits.push([px, px + pw]);
-      px += Math.max(240, 900 - diff * 55 - T.stepBonus);
+      px += Math.max(300, 900 - dLin * 55);
     }
     for (let x = ugStart; x < ugEnd; x += TILE) {
       const pit = pits.some(([a, b]) => x >= a && x < b);
       if (!pit) lvl.solids.push({ type:'ground', x, y:GY, w:TILE, h:120 });
+      else if (world >= 5 && (x % (TILE * 3) === 0)) lavaPit(x, TILE * 2, Math.max(60, 130 - dLin * 8)); // 高世界坑变岩浆
     }
 
-    const step = Math.max(150, 700 - diff * 55 - T.stepBonus);
-    for (let x = ugStart + 140, i = 0; x < ugEnd - 320; x += step, i++) {
+    // 机关带
+    for (let x = ugStart + 140, i = 0; x < ugEnd - 400; x += step, i++) {
       if (i % 3 === 0) hiddenShroom(x, GY - 128); else hiddenStar(x, GY - 128);
       if (i % 5 === 2) hidden1UP(x + 20, GY - 128);
       qbox(x + 56, GY - 128, i % 4 === 0 ? 'shroom' : 'none');
       hiddenSpike(x + 120, GY - 12);
-      if (i % 2 === 0) enemy(x + 190, i % 4 === 0 ? 'turtle' : 'walker');
+      if (i % 2 === 0 && rng() < enChance) enemy(x + 190, i % 4 === 0 ? 'turtle' : 'walker');
       if (i % 3 === 1) springTrap(x + 250, GY - 20);
-      if (i % 3 === 0) missile(x + 320, i % 2 === 0 ? 'down' : 'up');
+      if (i % 3 === 0) for (let m = 0; m < missileMul; m++) missile(x + 320 + m * 90, i % 2 === 0 ? 'down' : 'up');
       if (i % 2 === 0) flyer(x + 400, GY - 170);
       if (i % 3 === 0) { breakTile(x + 460, GY - 32); fallTile(x + 520, GY - 32); }
-      if (diff >= 2 && i % 2 === 1) { enemy(x + 360, 'robot'); enemy(x + 430, 'crown'); }
-      if (diff >= 4 && i % 2 === 0) { spike(x + 280, GY - 12, 64, 12); missile(x + 560, 'down'); }
+      if (dLin >= 2 && i % 2 === 1) { enemy(x + 360, 'robot'); enemy(x + 430, 'crown'); }
+      if (dLin >= 4 && i % 2 === 0) { spike(x + 280, GY - 12, 64, 12); missile(x + 560, 'down'); }
       if (world >= 6 && i % 2 === 0) { enemy(x + 500, 'crown'); springTrap(x + 580, GY - 20); }
-      if (isWaterTheme && rng() < Math.min(1, 0.35 + T.spawnMul * 0.2)) {
-        lvl.fish.push({ x:x+240, y:GY-100, vx:(i%2===0?-1:1)*(1.2+diff*0.05), baseY:GY-100, phase:i, alive:true });
+      if (world === 8) {
+        hiddenSpike(x + 200, GY - 12); fallTile(x + 340, GY - 32);
+        if (i % 2 === 0) missile(x + 600, 'up');
+        enemy(x + 660, i % 3 === 0 ? 'robot' : 'crown');
+        whip(x + 480, GY - 200, 140, 0, 0.06, i % 2 === 0 ? 1 : -1);
+        fireTrap(x + 300, GY - 36, i % 2 === 0 ? 1 : -1, 75);
+      }
+      if (isWaterTheme) {
+        lvl.fish.push({ x:x+240, y:GY-100, vx:(i%2===0?-1:1)*(1.2+dLin*0.05), baseY:GY-100, phase:i, alive:true });
         lvl.jellies.push({ x:x+400, y:GY-130, baseY:GY-130, phase:i, alive:true });
       }
-      zBurst(x, 0.9 + T.spawnMul * 0.25);
     }
 
+    // 出口管：放在实地末端，前面一定铺满地面，避免一出来就掉坑
     const outX = ugEnd + 120;
-    lvl.exitPipe = { x:outX, y:GY-64, w:64, h:64, used:false };
-    lvl.pipes.push({ type:'pipe', x:outX, y:GY-64, w:64, h:64, fireCd:9999, active:false, exit:true });
-    ground(outX - 500, 500 + 2600);
-    lvl.endX = outX + 1900; lvl.gateX = outX + 2020;
-    addThreeCheckpoints(lvl.endX); flag(outX + 1500);
+    for (let x = ugEnd; x < outX + 500; x += TILE) lvl.solids.push({ type:'ground', x, y:GY, w:TILE, h:120 });
+    lvl.exitPipe = { x:outX, y:GY-96, w:64, h:96, used:false };
+
+    ground(outX + 500, 5200);
+    lvl.endX = outX + 4200; lvl.gateX = outX + 4400;
+    addThreeCheckpoints(lvl.endX);
+    flag(outX + 3600);
     return lvl;
   }
 
-  // ================= X-1 / X-3 / X-4 共用模板加料 =================
-  function finishTemplate(x) {
-    if (diff >= 1) zBurst(x, 0.8 + T.spawnMul * 0.3);
-    if (T.lava > 0 && rng() < T.lava) lavaPit(x + 260, 110 + diff * 8, hard ? 95 : 135);
-    return 0;
-  }
-
+  // ================= X-1 地面关（除1-1，难度递进） =================
   function buildGroundTemplate(t, x) {
     const w = 600 + Math.floor(rng() * 200);
     switch (t % 18) {
@@ -385,30 +346,41 @@ function buildMap(idx) {
       case 10: ground(x,200); for(let k=0;k<5;k++) brick(x+220+k*56,GY-96-((k%2)*32),56,16); hidden(x+280,GY-48); ground(x+540,140); flyer(x+380,GY-150); break;
       case 11: ground(x,w); pipe(x+80,GY-96,40,96,false); pipe(x+280,GY-96,40,96,false); hiddenShroom(x+180,GY-128); qbox(x+360,GY-128,'shroom'); enemy(x+440,'walker'); break;
       case 12: ground(x,w); for(let k=0;k<3;k++){ brick(x+100+k*60,GY-(k+1)*30,TILE,(k+1)*30); hiddenSpike(x+100+k*60,GY-(k+1)*30-12); } hidden1UP(x+340,GY-128); enemy(x+420,'spring'); break;
-      case 13: ground(x,w); qbox(x+100,GY-128,'none'); hidden(x+160,GY-128); hiddenStar(x+160,GY-160); if(diff>=1) enemy(x+280,'robot'); enemy(x+380,'crown'); springTrap(x+460,GY-20); break;
+      case 13: ground(x,w); qbox(x+100,GY-128,'none'); hidden(x+160,GY-128); hiddenStar(x+160,GY-160); if(dLin>=1) enemy(x+280,'robot'); enemy(x+380,'crown'); springTrap(x+460,GY-20); break;
       case 14: ground(x,w); brick(x+120,GY-128,TILE,128); lvl.solids.push({type:'pole',x:x+152,y:GY-128,w:180,h:14}); star(x+300,GY-140,0); hiddenSpike(x+320,GY-12); enemy(x+440,'walker'); break;
       case 15: ground(x,180); for(let k=0;k<4;k++) hidden(x+200+k*56,GY-64); ground(x+440,180); missile(x+320,'down'); flyer(x+360,GY-160); break;
       case 16: ground(x,w); springTrap(x+120,GY-20); springTrap(x+240,GY-20); hidden1UP(x+180,GY-160); qbox(x+340,GY-128,'coin'); enemy(x+420,'turtle'); break;
       default: ground(x,w); brick(x+80,GY-64); qbox(x+112,GY-64,'none'); hidden(x+144,GY-64); brick(x+240,GY-128); hiddenShroom(x+272,GY-128); enemy(x+380,'walker'); flyer(x+320,GY-170); break;
     }
-    finishTemplate(x);
+    // 随世界数递进的额外机关（世界1 完全不受影响，世界8 最凶）
+    if (dLin >= 2) { missile(x + w - 100, 'down'); hiddenSpike(x + w - 170, GY - 12); }
+    if (dLin >= 4) { enemy(x + w - 140, 'crown'); enemy(x + 60, 'robot'); springTrap(x + 40, GY - 20); }
+    if (dLin >= 6) { missile(x + w - 160, 'up'); hiddenSpike(x + 100, GY - 12); enemy(x + w - 200, 'spring'); }
+    if (world === 8) {
+      for (let k = 0; k < 8; k++) {
+        hiddenSpike(x + 80 + k * 55, GY - 12);
+        fallTile(x + 110 + k * 55, GY - 32);
+        if (k % 2 === 0) missile(x + 120 + k * 55, k % 4 === 0 ? 'down' : 'up');
+      }
+      enemy(x + 200, 'crown'); enemy(x + 320, 'robot'); enemy(x + 440, 'crown');
+      springTrap(x + 260, GY - 20); springTrap(x + 380, GY - 20);
+      flyer(x + 300, GY - 160); flyer(x + 500, GY - 140);
+      hiddenShroom(x + 260, GY - 128); hiddenStar(x + 340, GY - 128); hidden1UP(x + 420, GY - 128);
+      whip(x + 300, GY - 200, 140, 0, 0.06, 1);
+    }
     return w;
   }
 
   if (sub === 1) {
     let cur = 0, lastT = -1;
     ground(0, 360);
-    const segCap = Math.max(6, Math.floor(34 - diff * 3.2));
-    let built = 0;
-    while (cur < 18400 && built < segCap) {
+    while (cur < 18400) {
       let t = Math.floor(rng() * 18);
       if (t === lastT) t = (t + 1) % 18;
       lastT = t;
       cur += buildGroundTemplate(t, cur);
-      built++;
-      if (cur < 18400 && rng() < Math.max(0.1, 0.45 - T.pitMul * 0.06)) cur += 80;
+      if (cur < 18400 && rng() < 0.45) cur += 80;
     }
-    while (cur < 18400) { ground(cur, 420); cur += 420; }
     ground(cur, 600); ground(cur + 600, 1200);
     lvl.endX = WORLD_W - 400; lvl.gateX = WORLD_W - 200;
     addThreeCheckpoints(lvl.endX); flag(lvl.endX - 200);
@@ -417,12 +389,12 @@ function buildMap(idx) {
 
   // ================= X-3 树上关 =================
   if (isTree) {
-    const treeCount = Math.floor(Math.min(34, (10 + diff * 2 + T.spawnMul * 2)));
-    const gap = Math.max(190, 360 - diff * 24 - T.stepBonus);
+    const treeCount = Math.min(30, 10 + dLin * 2 + dQuad * 0.5 + (world === 8 ? 8 : 0));
+    const gap = Math.max(200, 360 - dLin * 22);
     ground(0, 360);
     let tx = 420;
     for (let i = 0; i < treeCount; i++, tx += gap) {
-      const w = Math.max(56, 104 - diff * 5);
+      const w = world === 8 ? 84 : 104;
       const topY = GY - (68 + (i % 3) * 20);
       treePlatform(tx, w, topY);
       hidden(tx - 44, topY + 30); hidden(tx + w + 8, topY + 30);
@@ -431,11 +403,16 @@ function buildMap(idx) {
       qbox(tx + 56, topY - 64, 'none');
       if (i % 3 === 0) hiddenSpike(tx + 30, topY - 12, 32, 12);
       if (i % 2 === 0) enemy(tx + 24, i % 5 === 0 ? 'spring' : 'walker');
-      if (diff >= 2 && i % 3 === 2) enemy(tx + 54, 'crown');
-      if (diff >= 4 && i % 3 === 1) enemy(tx + 70, 'robot');
+      if (dLin >= 2 && i % 3 === 2) enemy(tx + 54, 'crown');
+      if (dLin >= 4 && i % 3 === 1) enemy(tx + 70, 'robot');
       if (i % 3 === 1) flyer(tx + gap * 0.5, topY - 120);
-      if (diff >= 3 && i % 3 === 2) missile(tx + gap * 0.5, i % 2 === 0 ? 'down' : 'up');
-      if (diff >= 1) zBurst(tx + gap * 0.45, 0.7 + T.spawnMul * 0.25);
+      if (dLin >= 3 && i % 3 === 2) missile(tx + gap * 0.5, i % 2 === 0 ? 'down' : 'up');
+      if (world === 8) {
+        hiddenSpike(tx + 40, topY - 12, 28, 12);
+        missile(tx + gap * 0.5, i % 2 === 0 ? 'down' : 'up');
+        enemy(tx + 40, i % 2 === 0 ? 'crown' : 'robot');
+        springTrap(tx + gap * 0.5, topY + 24);
+      }
     }
     const endX = tx + gap;
     treePlatform(endX, 180, GY - 96);
@@ -446,10 +423,10 @@ function buildMap(idx) {
 
   // ================= X-4 城堡关 =================
   if (isCastle) {
-    const pitCount = Math.floor(Math.min(26, 6 + diff + T.pitBonus + T.pitMul * 3));
+    const pitCount = Math.min(24, 6 + dLin * 2 + dQuad * 0.5 + (world === 8 ? 8 : 0));
     let cursor = 0;
-    const segLen = Math.max(300, Math.floor(900 - diff * 55 - T.stepBonus));
-    const pitWidth = Math.floor((100 + Math.min(70, diff * 9)) * (0.85 + T.pitMul * 0.25));
+    const segLen = Math.max(460, 900 - dLin * 40);
+    const pitWidth = 100 + Math.min(90, dLin * 10);
     for (let i = 0; i < pitCount; i++) {
       ground(cursor, segLen);
       const x = cursor;
@@ -461,15 +438,20 @@ function buildMap(idx) {
       hiddenSpike(x + 300, GY - 12);
       if (i % 2 === 0) springTrap(x + 350, GY - 20);
       enemy(x + 150, i % 4 === 0 ? 'crown' : 'walker');
-      if (diff >= 1) enemy(x + 430, 'robot');
+      if (dLin >= 1) enemy(x + 430, 'robot');
       flyer(x + 380, GY - 160);
       whip(x + segLen * 0.55, GY - 210, hard ? 150 : 130, 0, hard ? 0.06 : 0.045, i % 2 === 0 ? 1 : -1);
-      if (diff >= 2 && i % 2 === 1) whip(x + segLen * 0.75, GY - 230, 130, Math.PI, 0.055, 1);
+      if (dLin >= 2 && i % 2 === 1) whip(x + segLen * 0.75, GY - 230, 130, Math.PI, 0.055, 1);
       fireTrap(x + 280, GY - 36, i % 2 === 0 ? 1 : -1, hard ? 85 : 115);
-      if (diff >= 1) zBurst(x + segLen * 0.3, 0.8 + T.spawnMul * 0.3);
+      if (world === 8) {
+        whip(x + segLen * 0.35, GY - 220, 140, Math.PI / 2, 0.065, -1);
+        fireTrap(x + 420, GY - 36, -1, 70);
+        enemy(x + 360, 'crown'); enemy(x + 480, 'robot');
+        hiddenSpike(x + 400, GY - 12);
+        missile(x + 500, i % 2 === 0 ? 'down' : 'up');
+      }
       cursor += segLen;
-      if (T.lava > 0 && rng() < T.lava) lavaPit(cursor, pitWidth, hard ? 95 : 135);
-      else { lavaPit(cursor, 0, 9999); }
+      lavaPit(cursor, pitWidth, hard ? 95 : 135);
       cursor += pitWidth;
     }
     ground(cursor, 1400);
@@ -479,8 +461,7 @@ function buildMap(idx) {
     lvl.sword = { x:bx + 600, y:by - 14, w:32, h:14 };
     whip(bx + 360, GY - 210, hard ? 150 : 130, 0, 0.05, 1);
     fireTrap(bx + 520, GY - 36, -1, hard ? 85 : 110);
-    if (diff >= 1) { zBurst(bx + 120, 1 + T.spawnMul * 0.3); }
-    if (T.whip >= 1) { whip(bx + 240, GY - 220, 130, Math.PI, 0.06, -1); fireTrap(bx + 420, GY - 36, 1, 75); }
+    if (world === 8) { whip(bx + 240, GY - 220, 130, Math.PI, 0.06, -1); fireTrap(bx + 420, GY - 36, 1, 75); }
     ground(cursor + 1700, 600);
     lvl.endX = WORLD_W - 100; lvl.gateX = WORLD_W - 40;
     addThreeCheckpoints(lvl.endX);
@@ -495,7 +476,7 @@ function getCols(lvl) {
   for (const hb of lvl.hiddenBlocks) if (hb.revealed) arr.push(hb);
   for (const ft of lvl.fallingTiles) if (!ft.fallen) arr.push(ft);
   for (const bt of lvl.breakTiles) if (!bt.broken) arr.push(bt);
-  for (const p of lvl.pipes) if (!p.entry && !p.exit) arr.push(p);
+  for (const p of lvl.pipes) arr.push(p); // entryPipe/exitPipe 已不在此列，不会挡路
   if (lvl.bridge && !lvl.bridge.collapsed) arr.push(lvl.bridge);
   return arr;
 }
@@ -529,13 +510,13 @@ function clearPlayerState() {
   player.facing = 1; player.jumping = false; player.jumpHolding = false; player.jumpTime = 0;
   player.onGround = false; player.coyote = 0; player.jumpBuf = 0;
   player.visSX = 1; player.visSY = 1; player.landSquash = 0;
-  player.springFly = false; player.thrown = false; player.thrownTimer = 0; player.grabbedBy = null; player.standPipe = null;
+  player.springFly = false; player.thrown = false; player.thrownTimer = 0; player.grabbedBy = null;
 }
 function resetGame(idx = 0, useSave = false) {
   state.levelIdx = idx; state.score = 0; state.lives = 5;
   state.mode = 'ground'; state.xmas = null; state.clearAnim = null;
   state.lvl = buildMap(idx);
-  const cp = useSave && idx === 0 ? loadCheckpoint(idx) : 20;
+  const cp = useSave ? loadCheckpoint(idx) : 20;
   state.lvl.checkpointX = cp;
   clearPlayerState();
   player.x = cp; player.y = GY - 70;
@@ -659,35 +640,24 @@ function update() {
     const target = Math.max(0, Math.min(WORLD_W - W, player.x - W * .36)); state.camX += (target - state.camX) * 0.1; return;
   }
 
-  // ===== 管道：必须站到管口上（脚下贴着管顶）再按 ↓ 才能进入 =====
-  player.standPipe = null;
-  for (const p of lvl.pipes) {
-    if (!p.entry && !p.exit) continue;
-    if (p.entry && p.used) continue;
-    const onMouth = Math.abs((player.x + player.w / 2) - (p.x + p.w / 2)) < p.w * 0.6 + 6;
-    const footAtTop = Math.abs((player.y + player.h) - p.y) <= 6;
-    if (onMouth && footAtTop && player.vy >= -0.1) player.standPipe = p;
-  }
-  if (keys.down && player.standPipe) {
-    const p = player.standPipe;
-    if (p.entry) p.used = true;
-    player.x = p.x + p.w / 2 - player.w / 2; player.y = p.y + p.h - player.h - 2;
-    player.vx = 0; player.vy = 0; player.onGround = true; player.standPipe = null;
-    state.pipeHold = { p, t: 0 };
-    showMsg(p.entry ? (lvl.isWaterTheme ? '下潜！进入深蓝地下关…' : '进入地下关卡…') : '从出口管道返回地面…', 70);
-    addParts(p.x + p.w / 2, p.y + p.h - 4, '#22c55e', 14);
-  }
-  if (state.pipeHold) {
-    state.pipeHold.t++;
-    const p = state.pipeHold.p;
-    player.x = p.x + p.w / 2 - player.w / 2; player.y += 1.4;
-    if (state.pipeHold.t > 20) {
-      if (p.entry) { player.x = 940; player.y = GY - 80; state.camX = Math.max(0, 940 - W * .35); }
-      else { player.x = p.x + p.w + 90; player.y = GY - 70; state.camX = Math.max(0, player.x - W * .35); }
-      player.vx = 0; player.vy = 0; state.pipeHold = null;
-      addParts(player.x + 9, player.y + 10, '#22c55e', 14);
+  // ===== 修复后的管道进出：判定更宽松，且管子不挡路 =====
+  if (lvl.entryPipe && !lvl.entryPipe.used && keys.down) {
+    const ep = lvl.entryPipe, dx = Math.abs((player.x + player.w / 2) - (ep.x + ep.w / 2));
+    if (dx < 110 && player.y + player.h >= GY - 120) {
+      lvl.entryPipe.used = true; player.x = 860; player.y = GY - 80; player.vx = 0; player.vy = 0;
+      state.camX = Math.max(0, 860 - W * .35);
+      showMsg(lvl.isWaterTheme ? '↓ 进入深蓝地下关！' : '↓ 进入地下关卡！', 90);
+      addParts(ep.x + 32, ep.y + 20, '#22c55e', 14);
     }
-    return;
+  }
+  if (lvl.exitPipe && !lvl.exitPipe.used && keys.down) {
+    const xp = lvl.exitPipe, dx = Math.abs((player.x + player.w / 2) - (xp.x + xp.w / 2));
+    if (dx < 110 && player.y + player.h >= GY - 120) {
+      lvl.exitPipe.used = true; player.x = xp.x - 260; player.y = GY - 70; player.vx = 0; player.vy = 0;
+      state.camX = Math.max(0, player.x - W * .35);
+      showMsg('↓ 回到地面！去降旗通关！', 90);
+      addParts(xp.x + 32, xp.y + 20, '#22c55e', 14);
+    }
   }
 
   const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
@@ -783,7 +753,7 @@ function update() {
   for (const f of lvl.flyers) { if (!f.alive) continue; f.x += f.vx; f.y = f.baseY + Math.sin(state.frame * 0.05 + f.phase) * 18; for (const c of cols) { if (overlap(f, c)) { f.x -= f.vx; f.vx *= -1; break; } } if (f.x < state.camX - 260) { f.x = state.camX + W + 180; f.vx = -Math.abs(f.vx); } if (overlap(player, f)) { const stomp = player.vy > 1 && (player.y + player.h - player.vy) <= f.y + 14; if (stomp) { f.alive = false; player.vy = -8.2; player.onGround = false; player.jumping = true; player.jumpHolding = false; player.jumpTime = 0; state.score += 200; addParts(f.x+12, f.y+12, '#38bdf8', 10); showMsg('踩掉飞行团子！', 40); } else killPlayer('被飞行团子撞到了！'); } }
 
   for (const f of lvl.fish) { if (!f.alive) continue; f.x += f.vx; f.y = f.baseY + Math.sin(state.frame * 0.06 + f.phase) * 40; if (overlap(player, f)) killPlayer('被鱼咬到了！'); }
-  for (const j of lvl.jellies) { if (!j.alive) continue; const dx = (player.x + player.w / 2) - j.x, dy = (player.y + player.h / 2) - j.y, dist = Math.hypot(dx, dy) || 1, speed = 0.8 + diff * 0.06; j.x += dx / dist * speed; j.y += dy / dist * speed * 0.7; if (overlap(player, { x:j.x-14, y:j.y-18, w:28, h:36 })) killPlayer('被追踪水母电到了！'); }
+  for (const j of lvl.jellies) { if (!j.alive) continue; const dx = (player.x + player.w / 2) - j.x, dy = (player.y + player.h / 2) - j.y, dist = Math.hypot(dx, dy) || 1, speed = 0.8 + lvl.diff * 0.06; j.x += dx / dist * speed; j.y += dy / dist * speed * 0.7; if (overlap(player, { x:j.x-14, y:j.y-18, w:28, h:36 })) killPlayer('被追踪水母电到了！'); }
 
   for (const m of lvl.missiles) {
     if (!m.active) { if (player.x + player.w < m.x - 70) m.armed = true; if (m.armed && player.x + player.w >= m.x - 32) { m.armed = false; m.active = true; if (m.dir === 'down') { m.y = -40; m.vy = 1.5; showMsg('天上导弹掉落！', 50); } else { m.y = H + 40; m.vy = -2.4; showMsg('地面导弹升空！', 50); } } }
@@ -791,7 +761,6 @@ function update() {
   }
 
   for (const lp of lvl.lavaPits) {
-    if (lp.w <= 0) continue;
     lp.timer--;
     if (lp.timer <= 0) { lp.timer = lp.fireCd; lp.fireballs.push({ x:lp.x + lp.w/2, y:H+20, vx:0, vy:-4.8, phase:'up' }); }
     for (let i = lp.fireballs.length - 1; i >= 0; i--) { const fb = lp.fireballs[i]; if (fb.phase === 'up') { fb.y += fb.vy; if (fb.y < 20) { fb.phase = 'down'; fb.vy = 2.6; } } else { fb.vy += 0.25; fb.y += fb.vy; if (fb.y > H + 40) lp.fireballs.splice(i, 1); } if (overlap(player, { x:fb.x-10, y:fb.y-10, w:20, h:20 })) killPlayer('被岩浆火球击中了！'); }
@@ -827,16 +796,9 @@ function update() {
 function drawQuestion(x, y, hit, spawn, bump = 0) { const by = y - (bump || 0); ctx.fillStyle = hit ? '#8b7d5b' : '#e6c84f'; ctx.fillRect(x, by, TILE, TILE); ctx.fillStyle = '#221a0f'; ctx.fillRect(x+3, by+3, 4, 4); ctx.fillRect(x+TILE-7, by+3, 4, 4); ctx.fillRect(x+3, by+TILE-7, 4, 4); ctx.fillRect(x+TILE-7, by+TILE-7, 4, 4); ctx.strokeStyle = '#2b210f'; ctx.lineWidth = 2; ctx.strokeRect(x+1, by+1, TILE-2, TILE-2); if (!hit) { ctx.fillStyle = '#1b1408'; ctx.font = 'bold 21px monospace'; ctx.textAlign = 'center'; ctx.fillText('?', x + TILE/2, by + 24); ctx.textAlign = 'left'; } }
 function drawHiddenBlock(hb) { if (!hb.revealed) return; drawQuestion(hb.x, hb.y, true, 'none', 0); if (hb.kind === 'shroom') { ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(hb.x+16, hb.y-8, 6, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(hb.x+13, hb.y-11, 2, 2); } else if (hb.kind === 'star') { ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(hb.x+16, hb.y-8, 5, 0, Math.PI * 2); ctx.fill(); } else if (hb.kind === '1up') { ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(hb.x+16, hb.y-8, 7, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(hb.x+13, hb.y-11, 3, 3); } }
 function drawBrick(x, y, w, h) { ctx.fillStyle = '#b57237'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = '#4a2810'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); for (let yy = y; yy < y + h; yy += 32) { ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + w, yy); ctx.stroke(); } for (let xx = x; xx < x + w; xx += 32) { ctx.beginPath(); ctx.moveTo(xx, y); ctx.lineTo(xx, y + h); ctx.stroke(); } }
-function drawPipe(p) {
-  ctx.fillStyle = '#28b828'; ctx.fillRect(p.x, p.y, p.w, p.h); ctx.fillStyle = '#62e62e'; ctx.fillRect(p.x+4, p.y, 6, p.h);
-  ctx.strokeStyle = '#0c4a0c'; ctx.lineWidth = 2; ctx.strokeRect(p.x, p.y, p.w, p.h); ctx.fillStyle = '#28b828'; ctx.fillRect(p.x-4, p.y, p.w+8, 16); ctx.strokeRect(p.x-4, p.y, p.w+8, 16);
-  if (p.entry || p.exit) {
-    const can = player.standPipe === p;
-    ctx.fillStyle = can ? '#fde047' : '#fff'; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center';
-    ctx.fillText(can ? '↓ 进入' : '↓', p.x + p.w/2, p.y - 8); ctx.textAlign = 'left';
-    if (can) { ctx.strokeStyle = 'rgba(253,224,71,.9)'; ctx.lineWidth = 2; ctx.strokeRect(p.x-5, p.y-2, p.w+10, 18); }
-  }
-}
+function drawPipe(p) { ctx.fillStyle = '#28b828'; ctx.fillRect(p.x, p.y, p.w, p.h); ctx.fillStyle = '#62e62e'; ctx.fillRect(p.x+4, p.y, 6, p.h); ctx.strokeStyle = '#0c4a0c'; ctx.lineWidth = 2; ctx.strokeRect(p.x, p.y, p.w, p.h); ctx.fillStyle = '#28b828'; ctx.fillRect(p.x-4, p.y, p.w+8, 16); ctx.strokeRect(p.x-4, p.y, p.w+8, 16); if (p.entry || p.exit) { ctx.fillStyle = '#fff'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center'; ctx.fillText('↓', p.x + p.w/2, p.y - 10); ctx.textAlign = 'left'; } }
+// 入口/出口管专用绘制（更深、带箭头提示，且无碰撞）
+function drawGatePipe(gp, label) { ctx.fillStyle = '#1e7e1e'; ctx.fillRect(gp.x, gp.y, gp.w, gp.h); ctx.fillStyle = '#4ade4a'; ctx.fillRect(gp.x+5, gp.y, 8, gp.h); ctx.strokeStyle = '#0c4a0c'; ctx.lineWidth = 3; ctx.strokeRect(gp.x, gp.y, gp.w, gp.h); ctx.fillStyle = '#1e7e1e'; ctx.fillRect(gp.x-6, gp.y, gp.w+12, 18); ctx.strokeRect(gp.x-6, gp.y, gp.w+12, 18); ctx.fillStyle = '#fff'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center'; ctx.fillText(label, gp.x + gp.w/2, gp.y - 8); ctx.textAlign = 'left'; }
 function drawSpikes(x, y, w, h) { ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5; const n = Math.max(1, Math.floor(w / 9)), sw = w / n; for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.moveTo(x+i*sw, y+h); ctx.lineTo(x+(i+0.5)*sw, y); ctx.lineTo(x+(i+1)*sw, y+h); ctx.closePath(); ctx.fill(); ctx.stroke(); } }
 function drawSpringTrap(sp) { const squish = sp.anim > 0 ? Math.max(0.28, 1 - sp.anim * 0.045) : 1; const baseH = 6, topH = 6, springMax = 10, curSpring = springMax * squish; ctx.fillStyle = '#b91c1c'; ctx.fillRect(sp.x, sp.y + sp.h - baseH, sp.w, baseH); ctx.fillStyle = '#ef4444'; ctx.fillRect(sp.x+2, sp.y + sp.h - baseH + 1, sp.w-4, 2); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(sp.x, sp.y + sp.h - baseH, sp.w, baseH); const cx = sp.x + sp.w / 2, bottomY = sp.y + sp.h - baseH, topY = bottomY - curSpring; ctx.strokeStyle = '#111'; ctx.lineWidth = 4; for (let i = 0; i < 3; i++) { const y0 = bottomY - (curSpring/3)*(i+0.15), y1 = bottomY - (curSpring/3)*(i+0.85); ctx.beginPath(); ctx.moveTo(cx-9, y0); ctx.lineTo(cx+9, y1); ctx.moveTo(cx+9, y0); ctx.lineTo(cx-9, y1); ctx.stroke(); } ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const y0 = bottomY - (curSpring/3)*(i+0.15), y1 = bottomY - (curSpring/3)*(i+0.85); ctx.beginPath(); ctx.moveTo(cx-9, y0); ctx.lineTo(cx+9, y1); ctx.moveTo(cx+9, y0); ctx.lineTo(cx-9, y1); ctx.stroke(); } ctx.fillStyle = '#facc15'; ctx.fillRect(sp.x-2, topY-topH, sp.w+4, topH); ctx.fillStyle = '#fef08a'; ctx.fillRect(sp.x, topY-topH+1, sp.w-4, 2); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(sp.x-2, topY-topH, sp.w+4, topH); }
 function drawRobot(e) { const bob = Math.sin(state.frame * 0.15) * 1.5, x = e.x, y = e.y + bob; ctx.fillStyle = '#94a3b8'; ctx.fillRect(x+2, y+10, 20, 16); ctx.fillStyle = '#64748b'; ctx.fillRect(x+4, y+20, 16, 6); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(x+2, y+10, 20, 16); ctx.fillStyle = '#cbd5e1'; ctx.fillRect(x+4, y, 16, 12); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(x+4, y, 16, 12); ctx.fillStyle = '#ef4444'; ctx.fillRect(x+11, y-6, 2, 6); ctx.beginPath(); ctx.arc(x+12, y-7, 3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#0ea5e9'; ctx.fillRect(x+6, y+4, 4, 4); ctx.fillRect(x+14, y+4, 4, 4); const armDir = e.vx < 0 ? -1 : 1, reach = e.grabbing > 0 ? 14 : 4; ctx.fillStyle = '#f59e0b'; ctx.fillRect(armDir < 0 ? x-reach : x+22, y+13, reach, 4); ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5; ctx.strokeRect(armDir < 0 ? x-reach : x+22, y+13, reach, 4); ctx.fillStyle = '#334155'; ctx.fillRect(x+5, y+26, 5, 5); ctx.fillRect(x+14, y+26, 5, 5); }
@@ -887,7 +849,7 @@ function render() {
   ctx.fillStyle = lvl.theme.hill;
   for (let i = 0; i < 28; i++) { const hx = i*520 - (cam*0.25)%520; ctx.beginPath(); ctx.arc(hx, H-80, 100, Math.PI, 0); ctx.fill(); }
 
-  for (const lp of lvl.lavaPits) { if (lp.w <= 0) continue; if (lp.x + lp.w < cam - 80 || lp.x > cam + W + 80) continue; const lavaGrad = ctx.createLinearGradient(0, GY, 0, H); lavaGrad.addColorStop(0, '#f97316'); lavaGrad.addColorStop(1, '#7f1d1d'); ctx.fillStyle = lavaGrad; ctx.fillRect(lp.x, GY+6, lp.w, H-GY); ctx.fillStyle = '#fef08a'; const wave = Math.sin(state.frame*0.15 + lp.x)*3; ctx.fillRect(lp.x, GY+8+wave*0.3, lp.w, 5); for (const fb of lp.fireballs) { ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(fb.x, fb.y, 11, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(fb.x-2, fb.y-2, 5, 0, Math.PI * 2); ctx.fill(); } }
+  for (const lp of lvl.lavaPits) { if (lp.x + lp.w < cam - 80 || lp.x > cam + W + 80) continue; const lavaGrad = ctx.createLinearGradient(0, GY, 0, H); lavaGrad.addColorStop(0, '#f97316'); lavaGrad.addColorStop(1, '#7f1d1d'); ctx.fillStyle = lavaGrad; ctx.fillRect(lp.x, GY+6, lp.w, H-GY); ctx.fillStyle = '#fef08a'; const wave = Math.sin(state.frame*0.15 + lp.x)*3; ctx.fillRect(lp.x, GY+8+wave*0.3, lp.w, 5); for (const fb of lp.fireballs) { ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(fb.x, fb.y, 11, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(fb.x-2, fb.y-2, 5, 0, Math.PI * 2); ctx.fill(); } }
 
   for (const s of lvl.solids) {
     if (s.x + s.w < cam - 80 || s.x > cam + W + 80) continue;
@@ -906,6 +868,9 @@ function render() {
   for (const sp of lvl.spikes) drawSpikes(sp.x, sp.y, sp.w, sp.h);
   for (const sp of lvl.springs) { if (sp.x + sp.w < cam - 60 || sp.x > cam + W + 60) continue; drawSpringTrap(sp); }
   for (const p of lvl.pipes) drawPipe(p);
+  // 入口/出口管绘制（无碰撞）
+  if (lvl.entryPipe && (lvl.entryPipe.x + 80 > cam - 100)) drawGatePipe(lvl.entryPipe, lvl.entryPipe.used ? '' : '↓');
+  if (lvl.exitPipe && (lvl.exitPipe.x + 80 > cam - 100)) drawGatePipe(lvl.exitPipe, lvl.exitPipe.used ? '' : '↑');
   if (lvl.whips.length) for (const wp of lvl.whips) drawWhip(wp);
   if (lvl.fireTraps.length) for (const ft of lvl.fireTraps) drawFireTrap(ft);
 
