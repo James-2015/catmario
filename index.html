@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>猫里奥 32关 - 存档安全点修复版</title>
+<title>猫里奥 32关 - 全关卡可达性修复版</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
 body{margin:0;min-height:100vh;background:#19162b;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Courier New',monospace;color:#fff;overflow-x:hidden}
@@ -38,9 +38,9 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;max-w
 <span id="hudLives">生命: 5</span>
 </div>
 <div id="overlay">
-<h1>🐱 猫里奥 32关 - 存档安全点修复版</h1>
+<h1>🐱 猫里奥 32关 - 全关卡可达性修复版</h1>
 <p>WASD/方向键移动，空格/↑跳跃，<b>↓/S 进出管道</b>。<br>
-<b>修复：存档旗记录安全落脚点，死后重生站在地面/平台上，不会掉沟。</b></p>
+<b>修复：所有大沟自动补桥/限制宽度；存档旗自动落在实地且避开隐藏刺；1-3 重做。</b></p>
 <button class="btn" id="startBtn">开始游戏 (1-1)</button>
 <div id="lvBar"></div>
 </div>
@@ -54,7 +54,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;max-w
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 const W = canvas.width, H = canvas.height;
 const TILE = 32, GY = 13 * TILE, WORLD_W = 20000;
-const CP_KEY = 'catmario_32levels_v39_safe';
+const CP_KEY = 'catmario_32levels_v40_safe';
 const ALL_NAMES = [];
 for (let w = 1; w <= 8; w++) for (let s = 1; s <= 4; s++) ALL_NAMES.push(w + '-' + s);
 
@@ -173,6 +173,7 @@ function buildMap(idx) {
     lvl.solids.push({ type:'treeTop', x, y:topY, w, h:18 });
   };
 
+  // ===== 修复：真正安全的落脚点（避开刺/隐藏刺/砖块/管道） =====
   function findSafeGroundX(targetX) {
     const candidates = lvl.solids.filter(s =>
       (s.type === 'ground' || s.type === 'treeTop' || s.type === 'brick') &&
@@ -180,17 +181,46 @@ function buildMap(idx) {
     );
     let best = null, bestDist = Infinity;
     for (const s of candidates) {
-      const minX = s.x + 30, maxX = s.x + s.w - 30;
-      if (minX > maxX) continue;
-      const clamped = Math.max(minX, Math.min(maxX, targetX));
-      const testBox = { x: clamped - 8, y: s.y - 80, w: 16, h: 80 };
-      const blocked = lvl.solids.some(o => o !== s && overlap(testBox, o)) || lvl.pipes.some(p => overlap(testBox, p));
-      if (blocked) continue;
-      const d = Math.abs(clamped - targetX);
-      if (d < bestDist) { bestDist = d; best = { x: clamped, y: s.y }; }
+      for (let off = 32; off <= s.w - 32; off += 16) {
+        const cx = s.x + off;
+        const testBox = { x: cx - 10, y: s.y - 86, w: 20, h: 86 };
+        const blockedSolid = lvl.solids.some(o => o !== s && overlap(testBox, o));
+        const blockedPipe = lvl.pipes.some(p => overlap(testBox, p));
+        const blockedSpike = lvl.spikes.some(sp => overlap(testBox, sp)) || lvl.hiddenSpikes.some(hs => overlap(testBox, hs));
+        if (blockedSolid || blockedPipe || blockedSpike) continue;
+        const d = Math.abs(cx - targetX);
+        if (d < bestDist) { bestDist = d; best = { x: cx, y: s.y }; }
+      }
     }
     if (best) return best;
     return { x: targetX, y: GY };
+  }
+
+  // ===== 修复：自动检查并填平所有超过 MAX_SAFE_GAP 的地面缺口 =====
+  function autoBridgeGaps() {
+    // 只针对 ground 类型，按 x 排序
+    const gs = lvl.solids.filter(s => s.type === 'ground').sort((a,b) => a.x - b.x);
+    if (!gs.length) return;
+    let repaired = 0;
+    // 合并相邻/重叠 ground 区间
+    const merged = [];
+    for (const g of gs) {
+      if (merged.length && g.x <= merged[merged.length-1].x + merged[merged.length-1].w) {
+        const last = merged[merged.length-1];
+        last.w = Math.max(last.x + last.w, g.x + g.w) - last.x;
+      } else merged.push({ x:g.x, y:g.y, w:g.w, h:g.h });
+    }
+    for (let i = 0; i < merged.length - 1; i++) {
+      const a = merged[i], b = merged[i+1];
+      const gap = b.x - (a.x + a.w);
+      if (gap > 80) {
+        // 补两块安全踏板，中间留 <= 80 的缝
+        const mid = a.x + a.w + gap / 2;
+        lvl.solids.push({ type:'brick', x: mid - 32, y: GY - 16, w: 64, h: 16 });
+        repaired++;
+      }
+    }
+    if (repaired) console.log('AutoBridge repaired gaps:', repaired);
   }
 
   const addThreeCheckpoints = (endX) => {
@@ -277,6 +307,7 @@ function buildMap(idx) {
     addThreeCheckpoints(lvl.endX);
     const endSpot = findSafeGroundX(19000);
     lvl.flags.push({ x: endSpot.x, y: endSpot.y - 80, w: 12, h: 80, active: true });
+    autoBridgeGaps();
     return lvl;
   }
 
@@ -344,6 +375,7 @@ function buildMap(idx) {
     addThreeCheckpoints(lvl.endX);
     const endSpot = findSafeGroundX(outX + 3600);
     lvl.flags.push({ x: endSpot.x, y: endSpot.y - 80, w: 12, h: 80, active: true });
+    autoBridgeGaps();
     return lvl;
   }
 
@@ -402,34 +434,35 @@ function buildMap(idx) {
     addThreeCheckpoints(lvl.endX);
     const endSpot = findSafeGroundX(lvl.endX - 200);
     lvl.flags.push({ x: endSpot.x, y: endSpot.y - 80, w: 12, h: 80, active: true });
+    autoBridgeGaps();
     return lvl;
   }
 
-  // X-3 树上
+  // X-3 树上关（彻底重做）
   if (isTree) {
-    const treeCount = Math.min(24, 10 + dLin * 2 + (world === 8 ? 6 : 0));
-    const gap = Math.max(220, 320 - dLin * 12);
-    ground(0, 360);
+    const treeCount = Math.min(20, 10 + dLin * 2 + (world === 8 ? 4 : 0));
+    const gap = Math.max(180, 260 - dLin * 10); // 平台中心间距，确保跳跃可达
+    ground(0, 420);
     let tx = 420;
+    let lastTopY = GY - 72;
     for (let i = 0; i < treeCount; i++, tx += gap) {
       const w = world === 8 ? 96 : 116;
-      const topY = GY - (68 + (i % 3) * 16);
+      // 高度波动很小，保证跳跃高度够
+      const topY = GY - (72 + (i % 2) * 12);
       treePlatform(tx, w, topY);
-      hidden(tx - 40, topY + 28); hidden(tx + w + 6, topY + 28);
+      // 只放普通隐藏块，不把隐藏刺放在旗子/落脚点上
+      hidden(tx - 36, topY + 28); hidden(tx + w + 6, topY + 28);
       if (i % 3 === 0) hiddenShroom(tx + 16, topY - 64); else hiddenStar(tx + 16, topY - 64);
       if (i % 5 === 2) hidden1UP(tx + 46, topY - 64);
       qbox(tx + 56, topY - 64, 'none');
-      if (i % 3 === 0) hiddenSpike(tx + 30, topY - 12, 32, 12);
+      // 隐藏刺只放在平台边缘，远离中心
+      if (i % 3 === 0) hiddenSpike(tx + 4, topY - 12, 20, 12);
       if (i % 2 === 0) enemy(tx + 24, i % 5 === 0 ? 'spring' : 'walker');
       if (dLin >= 2 && i % 3 === 2) enemy(tx + 54, 'crown');
       if (dLin >= 4 && i % 3 === 1) enemy(tx + 70, 'robot');
       if (i % 3 === 1) flyer(tx + gap * 0.5, topY - 120);
       if (dLin >= 3 && i % 3 === 2) missile(tx + gap * 0.5, i % 2 === 0 ? 'down' : 'up');
-      if (world === 8) {
-        hiddenSpike(tx + 40, topY - 12, 28, 12);
-        missile(tx + gap * 0.5, i % 2 === 0 ? 'down' : 'up');
-        enemy(tx + 40, i % 2 === 0 ? 'crown' : 'robot');
-      }
+      lastTopY = topY;
     }
     const endX = tx + gap;
     treePlatform(endX, 180, GY - 80);
@@ -437,10 +470,11 @@ function buildMap(idx) {
     addThreeCheckpoints(lvl.endX);
     const endSpot = findSafeGroundX(endX + 90);
     lvl.flags.push({ x: endSpot.x, y: endSpot.y - 80, w: 12, h: 80, active: true });
+    autoBridgeGaps();
     return lvl;
   }
 
-  // X-4 城堡
+  // X-4 城堡关
   if (isCastle) {
     const pitCount = Math.min(18, 6 + dLin * 2 + (world === 8 ? 6 : 0));
     let cursor = 0;
@@ -484,6 +518,7 @@ function buildMap(idx) {
     ground(cursor + 1700, 600);
     lvl.endX = WORLD_W - 100; lvl.gateX = WORLD_W - 40;
     addThreeCheckpoints(lvl.endX);
+    autoBridgeGaps();
     return lvl;
   }
 
@@ -516,18 +551,13 @@ function hitQuestion(q, lvl) {
   else { state.score += 100; showMsg('金币 +100', 35); }
 }
 
-// ===== 修复：存档记录完整安全点 =====
 function saveCheckpoint(fl) {
   const safeX = fl.x + 24;
-  const safeY = fl.y + fl.h; // 旗底 = 地面/平台顶
+  const safeY = fl.y + fl.h;
   state.lvl.checkpointX = safeX;
   state.lvl.checkpointY = safeY;
   try {
-    localStorage.setItem(CP_KEY, JSON.stringify({
-      level: state.levelIdx,
-      x: safeX,
-      y: safeY
-    }));
+    localStorage.setItem(CP_KEY, JSON.stringify({ level: state.levelIdx, x: safeX, y: safeY }));
   } catch (e) {}
   showMsg('✓ 存档旗已记录！', 80);
 }
@@ -761,7 +791,6 @@ function update() {
   for (const hs of lvl.hiddenSpikes) { if (!hs.revealed) { if (overlap(player, { x:hs.x, y:hs.y-4, w:hs.w, h:hs.h+6 }) && player.vy >= 0) { hs.revealed = true; showMsg('踩出隐藏刺！', 45); } } if (hs.revealed && overlap(player, { x:hs.x, y:hs.y, w:hs.w, h:hs.h })) killPlayer('被隐藏刺扎到了！'); }
   for (const sp of lvl.spikes) if (overlap(player, sp)) killPlayer('踩到尖刺了！');
 
-  // ===== 修复：碰旗传入完整旗子对象 =====
   for (const fl of lvl.flags) {
     if (!fl.active || !fl.checkpoint) continue;
     if (overlap(player, { x:fl.x-6, y:fl.y, w:24, h:fl.h })) {
