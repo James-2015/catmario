@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>猫里奥 32关 - 2-2/7-2地下关已修复/难度递进</title>
+<title>猫里奥 32关 - 存档安全点修复版</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
 body{margin:0;min-height:100vh;background:#19162b;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Courier New',monospace;color:#fff;overflow-x:hidden}
@@ -38,9 +38,9 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;max-w
 <span id="hudLives">生命: 5</span>
 </div>
 <div id="overlay">
-<h1>🐱 猫里奥 32关 修复加强版</h1>
+<h1>🐱 猫里奥 32关 - 存档安全点修复版</h1>
 <p>WASD/方向键移动，空格/↑跳跃，<b>↓/S 进出管道</b>。<br>
-<b>已修复 2-2 / 7-2 无法进入地下关</b>；地下关加长加强；难度严格递进：世界1 &lt; 世界2 &lt; 世界3 &lt; … &lt; 世界8（最难）。初始5命，每关3存档旗。</p>
+<b>修复：存档旗记录安全落脚点，死后重生站在地面/平台上，不会掉沟。</b></p>
 <button class="btn" id="startBtn">开始游戏 (1-1)</button>
 <div id="lvBar"></div>
 </div>
@@ -54,7 +54,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;max-w
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 const W = canvas.width, H = canvas.height;
 const TILE = 32, GY = 13 * TILE, WORLD_W = 20000;
-const CP_KEY = 'catmario_32levels_v38';
+const CP_KEY = 'catmario_32levels_v39_safe';
 const ALL_NAMES = [];
 for (let w = 1; w <= 8; w++) for (let s = 1; s <= 4; s++) ALL_NAMES.push(w + '-' + s);
 
@@ -96,6 +96,7 @@ const CAT = {
 
 const GRAV_UP = 0.48, GRAV_DOWN = 0.72, MOVE_SPEED = 3.6;
 const JUMP_BASE = -8.8, JUMP_HOLD_ADD = -0.30, JUMP_HOLD_MAX = 24, MAX_FALL = 13.0;
+const MAX_SAFE_GAP = 96;
 
 let state = { running:false, levelIdx:0, mode:'ground', frame:0, camX:0, score:0, lives:5, msg:'', msgTimer:0, particles:[], lvl:null, xmas:null, clearAnim:null };
 const player = { x:40, y:340, w:18, h:26, vx:0, vy:0, onGround:false, facing:1, dead:false, deadTimer:0, invuln:0, walkT:0, jumping:false, jumpHolding:false, jumpTime:0, coyote:0, jumpBuf:0, fallVy:0, visSX:1, visSY:1, landSquash:0, springFly:false, thrown:false, thrownTimer:0, grabbedBy:null };
@@ -117,19 +118,17 @@ function makeRng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1
 function buildMap(idx) {
   const world = Math.floor(idx / 4) + 1;
   const sub = (idx % 4) + 1;
-  const diff = world - 1; // 0..7
+  const diff = world - 1;
   const rng = makeRng(1000 + idx * 7919);
   const isNightGround = (sub === 1 && (world === 3 || world === 6));
   const isUnder = (sub === 2);
-  const isWaterTheme = (idx === 5 || idx === 25); // 2-2, 7-2 深蓝地下主题
+  const isWaterTheme = (idx === 5 || idx === 25);
   const isTree = (sub === 3);
   const isCastle = (sub === 4);
   const hard = world >= 4;
 
-  // ===== 难度梯度：随世界线性+二次递增，世界8 最高 =====
-  // 原代码里 diffFactor 定义了却没用，这里真正应用：
-  const dLin  = diff;                       // 0..7
-  const dQuad = diff * diff;                // 0,1,4,9,16,25,36,49 世界8陡增
+  const dLin  = diff;
+  const dQuad = diff * diff;
   const theme = isNightGround ? { sky:'#1e293b', ground:'#334155', brick:'#475569', pipe:'#22c55e', hill:'#0f172a' }
               : isCastle ? { sky:'#fca5a5', ground:'#7f1d1d', brick:'#991b1b', pipe:'#f97316', hill:'#dc2626' }
               : { sky:'#a5b4fc', ground:'#b57237', brick:'#b57237', pipe:'#28b828', hill:'#818cf8' };
@@ -142,7 +141,7 @@ function buildMap(idx) {
     fallingBlocks: [], flags: [], enemies: [], springs: [], whips: [], fireTraps: [],
     lavaPits: [], fish: [], jellies: [], oneUps: [],
     bridge:null, boss:null, sword:null,
-    checkpointX: 20, endX: 19600, entryPipe:null, exitPipe:null, gateX:0
+    checkpointX: 20, checkpointY: GY - 70, endX: 19600, entryPipe:null, exitPipe:null, gateX:0
   };
 
   const ground = (x, w) => lvl.solids.push({ type:'ground', x, y:GY, w, h:120 });
@@ -154,7 +153,6 @@ function buildMap(idx) {
   const hidden1UP = (x, y) => lvl.hiddenBlocks.push({ type:'hidden', x, y, w:TILE, h:TILE, revealed:false, kind:'1up', cd:0 });
   const spike = (x, y, w, h) => lvl.spikes.push({ x, y, w, h });
   const hiddenSpike = (x, y, w = TILE, h = 12) => lvl.hiddenSpikes.push({ x, y, w, h, revealed:false });
-  // 关键修复：入口/出口管不再塞进 lvl.pipes（避免被当成实心墙挡住玩家），单独存 entryPipe/exitPipe
   const pipe = (x, y, w = 40, h = 96, active = false) => lvl.pipes.push({ type:'pipe', x, y, w, h, fireCd:60, active });
   const missile = (x, dir = 'down') => lvl.missiles.push({ x, y:GY-24, w:22, h:22, dir, armed:true, active:false, vy:0 });
   const flyer = (x, y) => lvl.flyers.push({ x, y, baseY:y, w:24, h:24, vx:-0.55, alive:true, phase:x*0.02 });
@@ -166,7 +164,7 @@ function buildMap(idx) {
   const enemy = (x, type = 'walker') => lvl.enemies.push({ x, y:GY-26, w:24, h:26, vx:(type==='turtle'||type==='robot')?0:-0.8, vy:0, type, alive:true, state:'walk', shellTimer:0, onGround:false, throwCd:0, grabbing:0 });
   const springTrap = (x, y = GY - 20) => lvl.springs.push({ x, y, w:30, h:20, anim:0 });
   const flag = (x) => lvl.flags.push({ x, y:GY-80, w:12, h:80, active:true });
-  const checkpointFlag = (x) => lvl.flags.push({ x, y:GY-76, w:10, h:76, active:true, checkpoint:true });
+  const checkpointFlag = (x, y = GY - 76) => lvl.flags.push({ x, y, w:10, h:76, active:true, checkpoint:true });
   const whip = (x, y, len = 140, baseAngle = 0, speed = 0.045, dir = 1) => lvl.whips.push({ x, y, len, angle:baseAngle, speed, dir });
   const fireTrap = (x, y, dir = 1, cd = 110) => lvl.fireTraps.push({ x, y, w:24, h:24, dir, cd, timer:Math.floor(Math.random()*cd) });
   const lavaPit = (x, w, fireCd = 130) => lvl.lavaPits.push({ x, w, fireCd, timer:Math.floor(Math.random()*fireCd), fireballs:[] });
@@ -174,13 +172,36 @@ function buildMap(idx) {
     lvl.solids.push({ type:'tree', x:x+w/2-10, y:topY+16, w:20, h:GY-topY-16 });
     lvl.solids.push({ type:'treeTop', x, y:topY, w, h:18 });
   };
+
+  function findSafeGroundX(targetX) {
+    const candidates = lvl.solids.filter(s =>
+      (s.type === 'ground' || s.type === 'treeTop' || s.type === 'brick') &&
+      s.w >= 64
+    );
+    let best = null, bestDist = Infinity;
+    for (const s of candidates) {
+      const minX = s.x + 30, maxX = s.x + s.w - 30;
+      if (minX > maxX) continue;
+      const clamped = Math.max(minX, Math.min(maxX, targetX));
+      const testBox = { x: clamped - 8, y: s.y - 80, w: 16, h: 80 };
+      const blocked = lvl.solids.some(o => o !== s && overlap(testBox, o)) || lvl.pipes.some(p => overlap(testBox, p));
+      if (blocked) continue;
+      const d = Math.abs(clamped - targetX);
+      if (d < bestDist) { bestDist = d; best = { x: clamped, y: s.y }; }
+    }
+    if (best) return best;
+    return { x: targetX, y: GY };
+  }
+
   const addThreeCheckpoints = (endX) => {
-    checkpointFlag(Math.floor(endX * 0.25));
-    checkpointFlag(Math.floor(endX * 0.5));
-    checkpointFlag(Math.floor(endX * 0.75));
+    const positions = [0.25, 0.5, 0.75].map(r => Math.floor(endX * r));
+    for (const px of positions) {
+      const spot = findSafeGroundX(px);
+      lvl.flags.push({ x: spot.x, y: spot.y - 76, w: 10, h: 76, active: true, checkpoint: true });
+    }
   };
 
-  // ================= 1-1 独占手绘固定地图（保持原样） =================
+  // 1-1
   if (idx === 0) {
     ground(0,160);
     brick(64,GY-32); brick(96,GY-64); brick(128,GY-96);
@@ -253,44 +274,41 @@ function buildMap(idx) {
     }
     ground(18400,300); ground(18800,1000);
     lvl.endX = 19600; lvl.gateX = 19780;
-    addThreeCheckpoints(lvl.endX); flag(19000);
+    addThreeCheckpoints(lvl.endX);
+    const endSpot = findSafeGroundX(19000);
+    lvl.flags.push({ x: endSpot.x, y: endSpot.y - 80, w: 12, h: 80, active: true });
     return lvl;
   }
 
-  // ================= X-2 地下关（修复 + 加长 + 加强） =================
+  // X-2 地下
   if (isUnder) {
-    // —— 真正的难度递进参数（世界2→8 递增）——
-    const lenBonus   = dLin * 900 + (world === 8 ? 3600 : 0);      // 加长：世界越高地下段越长
+    const lenBonus   = dLin * 900 + (world === 8 ? 3600 : 0);
     const ugStart    = 700;
-    const ugEnd      = 15000 + lenBonus;                            // 加长
-    const pitCount   = 4 + dLin * 2 + dQuad * 0.6 + (world === 8 ? 18 : 0); // 加强：坑更多
-    const step       = Math.max(180, 700 - dLin * 55);              // 加强：机关间距更密
-    const enChance   = Math.min(0.95, 0.35 + dLin * 0.09);           // 敌人密度
+    const ugEnd      = 15000 + lenBonus;
+    const pitCount   = Math.min(16, 4 + dLin * 2 + Math.floor(dQuad * 0.6) + (world === 8 ? 10 : 0));
+    const step       = Math.max(220, 700 - dLin * 50);
+    const enChance   = Math.min(0.95, 0.35 + dLin * 0.09);
     const missileMul = 1 + Math.floor(dLin / 2) + (world === 8 ? 2 : 0);
 
     ground(0, 600);
     const inX = 260;
-    // 入口管：单独存 entryPipe，不放进 lvl.pipes，所以不会挡路
     lvl.entryPipe = { x:inX, y:GY-96, w:64, h:96, used:false };
 
-    // 顶盖
     for (let x = ugStart - 32; x < ugEnd + 400; x += TILE) lvl.solids.push({ type:'brick', x, y:56, w:TILE, h:TILE });
 
-    // 挖坑
     const pits = [];
     let px = 1500;
     for (let i = 0; i < pitCount && px < ugEnd - 900; i++) {
-      const pw = 110 + Math.min(190, dLin * 20 + (world === 8 ? 90 : 0));
+      const pw = Math.min(MAX_SAFE_GAP, 72 + Math.min(24, dLin * 4 + (world === 8 ? 12 : 0)));
       pits.push([px, px + pw]);
-      px += Math.max(300, 900 - dLin * 55);
+      px += Math.max(320, 900 - dLin * 50);
     }
     for (let x = ugStart; x < ugEnd; x += TILE) {
       const pit = pits.some(([a, b]) => x >= a && x < b);
       if (!pit) lvl.solids.push({ type:'ground', x, y:GY, w:TILE, h:120 });
-      else if (world >= 5 && (x % (TILE * 3) === 0)) lavaPit(x, TILE * 2, Math.max(60, 130 - dLin * 8)); // 高世界坑变岩浆
+      else if (world >= 5 && (x % (TILE * 3) === 0)) lavaPit(x, TILE * 2, Math.max(60, 130 - dLin * 8));
     }
 
-    // 机关带
     for (let x = ugStart + 140, i = 0; x < ugEnd - 400; x += step, i++) {
       if (i % 3 === 0) hiddenShroom(x, GY - 128); else hiddenStar(x, GY - 128);
       if (i % 5 === 2) hidden1UP(x + 20, GY - 128);
@@ -317,7 +335,6 @@ function buildMap(idx) {
       }
     }
 
-    // 出口管：放在实地末端，前面一定铺满地面，避免一出来就掉坑
     const outX = ugEnd + 120;
     for (let x = ugEnd; x < outX + 500; x += TILE) lvl.solids.push({ type:'ground', x, y:GY, w:TILE, h:120 });
     lvl.exitPipe = { x:outX, y:GY-96, w:64, h:96, used:false };
@@ -325,11 +342,11 @@ function buildMap(idx) {
     ground(outX + 500, 5200);
     lvl.endX = outX + 4200; lvl.gateX = outX + 4400;
     addThreeCheckpoints(lvl.endX);
-    flag(outX + 3600);
+    const endSpot = findSafeGroundX(outX + 3600);
+    lvl.flags.push({ x: endSpot.x, y: endSpot.y - 80, w: 12, h: 80, active: true });
     return lvl;
   }
 
-  // ================= X-1 地面关（除1-1，难度递进） =================
   function buildGroundTemplate(t, x) {
     const w = 600 + Math.floor(rng() * 200);
     switch (t % 18) {
@@ -352,7 +369,6 @@ function buildMap(idx) {
       case 16: ground(x,w); springTrap(x+120,GY-20); springTrap(x+240,GY-20); hidden1UP(x+180,GY-160); qbox(x+340,GY-128,'coin'); enemy(x+420,'turtle'); break;
       default: ground(x,w); brick(x+80,GY-64); qbox(x+112,GY-64,'none'); hidden(x+144,GY-64); brick(x+240,GY-128); hiddenShroom(x+272,GY-128); enemy(x+380,'walker'); flyer(x+320,GY-170); break;
     }
-    // 随世界数递进的额外机关（世界1 完全不受影响，世界8 最凶）
     if (dLin >= 2) { missile(x + w - 100, 'down'); hiddenSpike(x + w - 170, GY - 12); }
     if (dLin >= 4) { enemy(x + w - 140, 'crown'); enemy(x + 60, 'robot'); springTrap(x + 40, GY - 20); }
     if (dLin >= 6) { missile(x + w - 160, 'up'); hiddenSpike(x + 100, GY - 12); enemy(x + w - 200, 'spring'); }
@@ -383,21 +399,23 @@ function buildMap(idx) {
     }
     ground(cur, 600); ground(cur + 600, 1200);
     lvl.endX = WORLD_W - 400; lvl.gateX = WORLD_W - 200;
-    addThreeCheckpoints(lvl.endX); flag(lvl.endX - 200);
+    addThreeCheckpoints(lvl.endX);
+    const endSpot = findSafeGroundX(lvl.endX - 200);
+    lvl.flags.push({ x: endSpot.x, y: endSpot.y - 80, w: 12, h: 80, active: true });
     return lvl;
   }
 
-  // ================= X-3 树上关 =================
+  // X-3 树上
   if (isTree) {
-    const treeCount = Math.min(30, 10 + dLin * 2 + dQuad * 0.5 + (world === 8 ? 8 : 0));
-    const gap = Math.max(200, 360 - dLin * 22);
+    const treeCount = Math.min(24, 10 + dLin * 2 + (world === 8 ? 6 : 0));
+    const gap = Math.max(220, 320 - dLin * 12);
     ground(0, 360);
     let tx = 420;
     for (let i = 0; i < treeCount; i++, tx += gap) {
-      const w = world === 8 ? 84 : 104;
-      const topY = GY - (68 + (i % 3) * 20);
+      const w = world === 8 ? 96 : 116;
+      const topY = GY - (68 + (i % 3) * 16);
       treePlatform(tx, w, topY);
-      hidden(tx - 44, topY + 30); hidden(tx + w + 8, topY + 30);
+      hidden(tx - 40, topY + 28); hidden(tx + w + 6, topY + 28);
       if (i % 3 === 0) hiddenShroom(tx + 16, topY - 64); else hiddenStar(tx + 16, topY - 64);
       if (i % 5 === 2) hidden1UP(tx + 46, topY - 64);
       qbox(tx + 56, topY - 64, 'none');
@@ -411,22 +429,23 @@ function buildMap(idx) {
         hiddenSpike(tx + 40, topY - 12, 28, 12);
         missile(tx + gap * 0.5, i % 2 === 0 ? 'down' : 'up');
         enemy(tx + 40, i % 2 === 0 ? 'crown' : 'robot');
-        springTrap(tx + gap * 0.5, topY + 24);
       }
     }
     const endX = tx + gap;
-    treePlatform(endX, 180, GY - 96);
+    treePlatform(endX, 180, GY - 80);
     lvl.endX = endX + 260; lvl.gateX = endX + 400;
-    addThreeCheckpoints(lvl.endX); flag(endX + 90);
+    addThreeCheckpoints(lvl.endX);
+    const endSpot = findSafeGroundX(endX + 90);
+    lvl.flags.push({ x: endSpot.x, y: endSpot.y - 80, w: 12, h: 80, active: true });
     return lvl;
   }
 
-  // ================= X-4 城堡关 =================
+  // X-4 城堡
   if (isCastle) {
-    const pitCount = Math.min(24, 6 + dLin * 2 + dQuad * 0.5 + (world === 8 ? 8 : 0));
+    const pitCount = Math.min(18, 6 + dLin * 2 + (world === 8 ? 6 : 0));
     let cursor = 0;
-    const segLen = Math.max(460, 900 - dLin * 40);
-    const pitWidth = 100 + Math.min(90, dLin * 10);
+    const segLen = Math.max(520, 900 - dLin * 35);
+    const pitWidth = Math.min(MAX_SAFE_GAP, 80 + Math.min(16, dLin * 2));
     for (let i = 0; i < pitCount; i++) {
       ground(cursor, segLen);
       const x = cursor;
@@ -476,7 +495,7 @@ function getCols(lvl) {
   for (const hb of lvl.hiddenBlocks) if (hb.revealed) arr.push(hb);
   for (const ft of lvl.fallingTiles) if (!ft.fallen) arr.push(ft);
   for (const bt of lvl.breakTiles) if (!bt.broken) arr.push(bt);
-  for (const p of lvl.pipes) arr.push(p); // entryPipe/exitPipe 已不在此列，不会挡路
+  for (const p of lvl.pipes) arr.push(p);
   if (lvl.bridge && !lvl.bridge.collapsed) arr.push(lvl.bridge);
   return arr;
 }
@@ -496,15 +515,32 @@ function hitQuestion(q, lvl) {
   else if (q.spawn === 'qball') { spawnQBall(lvl, q.x+16, q.y-40); showMsg('顶出？球！', 45); }
   else { state.score += 100; showMsg('金币 +100', 35); }
 }
-function saveCheckpoint(x) {
-  state.lvl.checkpointX = Math.max(state.lvl.checkpointX || 0, x);
-  try { localStorage.setItem(CP_KEY, JSON.stringify({ level:state.levelIdx, x:state.lvl.checkpointX })); } catch (e) {}
+
+// ===== 修复：存档记录完整安全点 =====
+function saveCheckpoint(fl) {
+  const safeX = fl.x + 24;
+  const safeY = fl.y + fl.h; // 旗底 = 地面/平台顶
+  state.lvl.checkpointX = safeX;
+  state.lvl.checkpointY = safeY;
+  try {
+    localStorage.setItem(CP_KEY, JSON.stringify({
+      level: state.levelIdx,
+      x: safeX,
+      y: safeY
+    }));
+  } catch (e) {}
   showMsg('✓ 存档旗已记录！', 80);
 }
 function loadCheckpoint(idx) {
-  try { const v = JSON.parse(localStorage.getItem(CP_KEY)); if (v && v.level === idx && v.x > 0 && v.x < WORLD_W - 1500) return v.x; } catch (e) {}
-  return 20;
+  try {
+    const v = JSON.parse(localStorage.getItem(CP_KEY));
+    if (v && v.level === idx && v.x > 0 && v.x < WORLD_W - 1500) {
+      return { x: v.x, y: v.y || (GY - 70) };
+    }
+  } catch (e) {}
+  return { x: 20, y: GY - 70 };
 }
+
 function clearPlayerState() {
   player.vx = 0; player.vy = 0; player.dead = false; player.deadTimer = 0; player.invuln = 0;
   player.facing = 1; player.jumping = false; player.jumpHolding = false; player.jumpTime = 0;
@@ -516,11 +552,13 @@ function resetGame(idx = 0, useSave = false) {
   state.levelIdx = idx; state.score = 0; state.lives = 5;
   state.mode = 'ground'; state.xmas = null; state.clearAnim = null;
   state.lvl = buildMap(idx);
-  const cp = useSave ? loadCheckpoint(idx) : 20;
-  state.lvl.checkpointX = cp;
+  const cp = useSave ? loadCheckpoint(idx) : { x: 20, y: GY - 70 };
+  state.lvl.checkpointX = cp.x;
+  state.lvl.checkpointY = cp.y;
   clearPlayerState();
-  player.x = cp; player.y = GY - 70;
-  state.camX = Math.max(0, cp - W * .35);
+  player.x = cp.x;
+  player.y = cp.y - player.h;
+  state.camX = Math.max(0, cp.x - W * .35);
   state.particles = []; state.msg = ''; state.msgTimer = 0;
   state.running = true;
   updateHUD();
@@ -555,13 +593,16 @@ function killBySpringTrap() {
   addParts(player.x+9, player.y+13, '#f97316', 16);
 }
 function respawnFreshMap() {
-  const cp = state.lvl ? state.lvl.checkpointX : 20;
+  const cpX = state.lvl ? (state.lvl.checkpointX || 20) : 20;
+  const cpY = state.lvl ? (state.lvl.checkpointY || (GY - 70)) : (GY - 70);
   state.lvl = buildMap(state.levelIdx);
-  state.lvl.checkpointX = cp;
+  state.lvl.checkpointX = cpX;
+  state.lvl.checkpointY = cpY;
   state.particles = []; state.msg = ''; state.msgTimer = 0;
   clearPlayerState();
-  player.x = cp; player.y = GY - 70;
-  state.camX = Math.max(0, cp - W * .35);
+  player.x = cpX;
+  player.y = cpY - player.h;
+  state.camX = Math.max(0, cpX - W * .35);
 }
 function startClearAnim() {
   if (state.clearAnim) return;
@@ -640,7 +681,6 @@ function update() {
     const target = Math.max(0, Math.min(WORLD_W - W, player.x - W * .36)); state.camX += (target - state.camX) * 0.1; return;
   }
 
-  // ===== 修复后的管道进出：判定更宽松，且管子不挡路 =====
   if (lvl.entryPipe && !lvl.entryPipe.used && keys.down) {
     const ep = lvl.entryPipe, dx = Math.abs((player.x + player.w / 2) - (ep.x + ep.w / 2));
     if (dx < 110 && player.y + player.h >= GY - 120) {
@@ -721,7 +761,15 @@ function update() {
   for (const hs of lvl.hiddenSpikes) { if (!hs.revealed) { if (overlap(player, { x:hs.x, y:hs.y-4, w:hs.w, h:hs.h+6 }) && player.vy >= 0) { hs.revealed = true; showMsg('踩出隐藏刺！', 45); } } if (hs.revealed && overlap(player, { x:hs.x, y:hs.y, w:hs.w, h:hs.h })) killPlayer('被隐藏刺扎到了！'); }
   for (const sp of lvl.spikes) if (overlap(player, sp)) killPlayer('踩到尖刺了！');
 
-  for (const fl of lvl.flags) { if (!fl.active || !fl.checkpoint) continue; if (overlap(player, { x:fl.x-6, y:fl.y, w:24, h:fl.h })) { fl.active = false; saveCheckpoint(fl.x + 40); addParts(fl.x, fl.y+30, '#22c55e', 12); } }
+  // ===== 修复：碰旗传入完整旗子对象 =====
+  for (const fl of lvl.flags) {
+    if (!fl.active || !fl.checkpoint) continue;
+    if (overlap(player, { x:fl.x-6, y:fl.y, w:24, h:fl.h })) {
+      fl.active = false;
+      saveCheckpoint(fl);
+      addParts(fl.x, fl.y+30, '#22c55e', 12);
+    }
+  }
 
   for (const up of lvl.oneUps) { if (!up.active || up.fallen || up.got) continue; moveEntity(up, cols, true); if (up.y > H + 90) { up.fallen = true; continue; } if (overlap(player, up)) { up.got = true; state.lives++; updateHUD(); showMsg('★ 1UP! 生命 +1', 70); addParts(up.x+12, up.y+12, '#22c55e', 14); } }
   for (const sh of lvl.shrooms) { if (!sh.active || sh.fallen) continue; moveEntity(sh, cols, true); if (sh.y > H + 90) { sh.fallen = true; continue; } if (overlap(player, sh)) killPlayer('碰到毒蘑菇了！'); }
@@ -797,7 +845,6 @@ function drawQuestion(x, y, hit, spawn, bump = 0) { const by = y - (bump || 0); 
 function drawHiddenBlock(hb) { if (!hb.revealed) return; drawQuestion(hb.x, hb.y, true, 'none', 0); if (hb.kind === 'shroom') { ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(hb.x+16, hb.y-8, 6, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(hb.x+13, hb.y-11, 2, 2); } else if (hb.kind === 'star') { ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(hb.x+16, hb.y-8, 5, 0, Math.PI * 2); ctx.fill(); } else if (hb.kind === '1up') { ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(hb.x+16, hb.y-8, 7, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(hb.x+13, hb.y-11, 3, 3); } }
 function drawBrick(x, y, w, h) { ctx.fillStyle = '#b57237'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = '#4a2810'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); for (let yy = y; yy < y + h; yy += 32) { ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + w, yy); ctx.stroke(); } for (let xx = x; xx < x + w; xx += 32) { ctx.beginPath(); ctx.moveTo(xx, y); ctx.lineTo(xx, y + h); ctx.stroke(); } }
 function drawPipe(p) { ctx.fillStyle = '#28b828'; ctx.fillRect(p.x, p.y, p.w, p.h); ctx.fillStyle = '#62e62e'; ctx.fillRect(p.x+4, p.y, 6, p.h); ctx.strokeStyle = '#0c4a0c'; ctx.lineWidth = 2; ctx.strokeRect(p.x, p.y, p.w, p.h); ctx.fillStyle = '#28b828'; ctx.fillRect(p.x-4, p.y, p.w+8, 16); ctx.strokeRect(p.x-4, p.y, p.w+8, 16); if (p.entry || p.exit) { ctx.fillStyle = '#fff'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center'; ctx.fillText('↓', p.x + p.w/2, p.y - 10); ctx.textAlign = 'left'; } }
-// 入口/出口管专用绘制（更深、带箭头提示，且无碰撞）
 function drawGatePipe(gp, label) { ctx.fillStyle = '#1e7e1e'; ctx.fillRect(gp.x, gp.y, gp.w, gp.h); ctx.fillStyle = '#4ade4a'; ctx.fillRect(gp.x+5, gp.y, 8, gp.h); ctx.strokeStyle = '#0c4a0c'; ctx.lineWidth = 3; ctx.strokeRect(gp.x, gp.y, gp.w, gp.h); ctx.fillStyle = '#1e7e1e'; ctx.fillRect(gp.x-6, gp.y, gp.w+12, 18); ctx.strokeRect(gp.x-6, gp.y, gp.w+12, 18); ctx.fillStyle = '#fff'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center'; ctx.fillText(label, gp.x + gp.w/2, gp.y - 8); ctx.textAlign = 'left'; }
 function drawSpikes(x, y, w, h) { ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5; const n = Math.max(1, Math.floor(w / 9)), sw = w / n; for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.moveTo(x+i*sw, y+h); ctx.lineTo(x+(i+0.5)*sw, y); ctx.lineTo(x+(i+1)*sw, y+h); ctx.closePath(); ctx.fill(); ctx.stroke(); } }
 function drawSpringTrap(sp) { const squish = sp.anim > 0 ? Math.max(0.28, 1 - sp.anim * 0.045) : 1; const baseH = 6, topH = 6, springMax = 10, curSpring = springMax * squish; ctx.fillStyle = '#b91c1c'; ctx.fillRect(sp.x, sp.y + sp.h - baseH, sp.w, baseH); ctx.fillStyle = '#ef4444'; ctx.fillRect(sp.x+2, sp.y + sp.h - baseH + 1, sp.w-4, 2); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(sp.x, sp.y + sp.h - baseH, sp.w, baseH); const cx = sp.x + sp.w / 2, bottomY = sp.y + sp.h - baseH, topY = bottomY - curSpring; ctx.strokeStyle = '#111'; ctx.lineWidth = 4; for (let i = 0; i < 3; i++) { const y0 = bottomY - (curSpring/3)*(i+0.15), y1 = bottomY - (curSpring/3)*(i+0.85); ctx.beginPath(); ctx.moveTo(cx-9, y0); ctx.lineTo(cx+9, y1); ctx.moveTo(cx+9, y0); ctx.lineTo(cx-9, y1); ctx.stroke(); } ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const y0 = bottomY - (curSpring/3)*(i+0.15), y1 = bottomY - (curSpring/3)*(i+0.85); ctx.beginPath(); ctx.moveTo(cx-9, y0); ctx.lineTo(cx+9, y1); ctx.moveTo(cx+9, y0); ctx.lineTo(cx-9, y1); ctx.stroke(); } ctx.fillStyle = '#facc15'; ctx.fillRect(sp.x-2, topY-topH, sp.w+4, topH); ctx.fillStyle = '#fef08a'; ctx.fillRect(sp.x, topY-topH+1, sp.w-4, 2); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.strokeRect(sp.x-2, topY-topH, sp.w+4, topH); }
@@ -868,7 +915,6 @@ function render() {
   for (const sp of lvl.spikes) drawSpikes(sp.x, sp.y, sp.w, sp.h);
   for (const sp of lvl.springs) { if (sp.x + sp.w < cam - 60 || sp.x > cam + W + 60) continue; drawSpringTrap(sp); }
   for (const p of lvl.pipes) drawPipe(p);
-  // 入口/出口管绘制（无碰撞）
   if (lvl.entryPipe && (lvl.entryPipe.x + 80 > cam - 100)) drawGatePipe(lvl.entryPipe, lvl.entryPipe.used ? '' : '↓');
   if (lvl.exitPipe && (lvl.exitPipe.x + 80 > cam - 100)) drawGatePipe(lvl.exitPipe, lvl.exitPipe.used ? '' : '↑');
   if (lvl.whips.length) for (const wp of lvl.whips) drawWhip(wp);
