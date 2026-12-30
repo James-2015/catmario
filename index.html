@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>猫里奥 32关 - 全关卡可达性修复版</title>
+<title>猫里奥 32关 - 1-3大沟修复版</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
 body{margin:0;min-height:100vh;background:#19162b;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Courier New',monospace;color:#fff;overflow-x:hidden}
@@ -38,9 +38,9 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;max-w
 <span id="hudLives">生命: 5</span>
 </div>
 <div id="overlay">
-<h1>🐱 猫里奥 32关 - 全关卡可达性修复版</h1>
+<h1>🐱 猫里奥 32关 - 1-3大沟修复版</h1>
 <p>WASD/方向键移动，空格/↑跳跃，<b>↓/S 进出管道</b>。<br>
-<b>修复：所有大沟自动补桥/限制宽度；存档旗自动落在实地且避开隐藏刺；1-3 重做。</b></p>
+<b>修复：1-3 树平台之间自动补踏板 + 底层连续地面；所有关卡的 treeTop 缺口也会被 autoBridgeGaps 检查。</b></p>
 <button class="btn" id="startBtn">开始游戏 (1-1)</button>
 <div id="lvBar"></div>
 </div>
@@ -54,7 +54,7 @@ canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;max-w
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 const W = canvas.width, H = canvas.height;
 const TILE = 32, GY = 13 * TILE, WORLD_W = 20000;
-const CP_KEY = 'catmario_32levels_v40_safe';
+const CP_KEY = 'catmario_32levels_v41_safe';
 const ALL_NAMES = [];
 for (let w = 1; w <= 8; w++) for (let s = 1; s <= 4; s++) ALL_NAMES.push(w + '-' + s);
 
@@ -196,31 +196,29 @@ function buildMap(idx) {
     return { x: targetX, y: GY };
   }
 
-  // ===== 修复：自动检查并填平所有超过 MAX_SAFE_GAP 的地面缺口 =====
+  // ===== 修复：autoBridgeGaps 同时处理 ground 和 treeTop =====
   function autoBridgeGaps() {
-    // 只针对 ground 类型，按 x 排序
-    const gs = lvl.solids.filter(s => s.type === 'ground').sort((a,b) => a.x - b.x);
-    if (!gs.length) return;
-    let repaired = 0;
-    // 合并相邻/重叠 ground 区间
-    const merged = [];
-    for (const g of gs) {
-      if (merged.length && g.x <= merged[merged.length-1].x + merged[merged.length-1].w) {
-        const last = merged[merged.length-1];
-        last.w = Math.max(last.x + last.w, g.x + g.w) - last.x;
-      } else merged.push({ x:g.x, y:g.y, w:g.w, h:g.h });
-    }
-    for (let i = 0; i < merged.length - 1; i++) {
-      const a = merged[i], b = merged[i+1];
-      const gap = b.x - (a.x + a.w);
-      if (gap > 80) {
-        // 补两块安全踏板，中间留 <= 80 的缝
-        const mid = a.x + a.w + gap / 2;
-        lvl.solids.push({ type:'brick', x: mid - 32, y: GY - 16, w: 64, h: 16 });
-        repaired++;
+    const typesToCheck = ['ground', 'treeTop'];
+    for (const type of typesToCheck) {
+      const gs = lvl.solids.filter(s => s.type === type).sort((a,b) => a.x - b.x);
+      if (!gs.length) continue;
+      const merged = [];
+      for (const g of gs) {
+        if (merged.length && g.x <= merged[merged.length-1].x + merged[merged.length-1].w) {
+          const last = merged[merged.length-1];
+          last.w = Math.max(last.x + last.w, g.x + g.w) - last.x;
+        } else merged.push({ x:g.x, y:g.y, w:g.w, h:g.h });
+      }
+      for (let i = 0; i < merged.length - 1; i++) {
+        const a = merged[i], b = merged[i+1];
+        const gap = b.x - (a.x + a.w);
+        if (gap > 80) {
+          const mid = a.x + a.w + gap / 2;
+          // 补一个与当前类型同高的踏板，避免高低差太大
+          lvl.solids.push({ type:'brick', x: mid - 32, y: a.y, w: 64, h: Math.max(16, a.h || 16) });
+        }
       }
     }
-    if (repaired) console.log('AutoBridge repaired gaps:', repaired);
   }
 
   const addThreeCheckpoints = (endX) => {
@@ -438,31 +436,27 @@ function buildMap(idx) {
     return lvl;
   }
 
-  // X-3 树上关（彻底重做）
+  // X-3 树上关（彻底重做 + 底层连续地面）
   if (isTree) {
     const treeCount = Math.min(20, 10 + dLin * 2 + (world === 8 ? 4 : 0));
-    const gap = Math.max(180, 260 - dLin * 10); // 平台中心间距，确保跳跃可达
-    ground(0, 420);
+    const gap = Math.max(170, 240 - dLin * 8);
+    // 先铺一条连续地面，保证掉下去不会死
+    ground(0, 420 + treeCount * gap + 800);
     let tx = 420;
-    let lastTopY = GY - 72;
     for (let i = 0; i < treeCount; i++, tx += gap) {
       const w = world === 8 ? 96 : 116;
-      // 高度波动很小，保证跳跃高度够
-      const topY = GY - (72 + (i % 2) * 12);
+      const topY = GY - (64 + (i % 2) * 10);
       treePlatform(tx, w, topY);
-      // 只放普通隐藏块，不把隐藏刺放在旗子/落脚点上
       hidden(tx - 36, topY + 28); hidden(tx + w + 6, topY + 28);
       if (i % 3 === 0) hiddenShroom(tx + 16, topY - 64); else hiddenStar(tx + 16, topY - 64);
       if (i % 5 === 2) hidden1UP(tx + 46, topY - 64);
       qbox(tx + 56, topY - 64, 'none');
-      // 隐藏刺只放在平台边缘，远离中心
       if (i % 3 === 0) hiddenSpike(tx + 4, topY - 12, 20, 12);
       if (i % 2 === 0) enemy(tx + 24, i % 5 === 0 ? 'spring' : 'walker');
       if (dLin >= 2 && i % 3 === 2) enemy(tx + 54, 'crown');
       if (dLin >= 4 && i % 3 === 1) enemy(tx + 70, 'robot');
       if (i % 3 === 1) flyer(tx + gap * 0.5, topY - 120);
       if (dLin >= 3 && i % 3 === 2) missile(tx + gap * 0.5, i % 2 === 0 ? 'down' : 'up');
-      lastTopY = topY;
     }
     const endX = tx + gap;
     treePlatform(endX, 180, GY - 80);
